@@ -10,7 +10,7 @@ Three rhythmic patterns for a single LED, played live with one push button and o
 |---|---|---|---|
 | [01 Morse code: "HELLO WORLD!"](code/Pattern1_Morse/Pattern1_Morse.ino) | speed | pause / resume | <!-- YouTube link --> |
 | [02 Musical rhythms](code/Pattern2_Rhythms/Pattern2_Rhythms.ino) | tempo 60–200 BPM | next rhythm | <!-- YouTube link --> |
-| [03 Heartbeat](code/Pattern3_Heartbeat/Pattern3_Heartbeat.ino) | resting heart rate | startle (+40 BPM) | <!-- YouTube link --> |
+| [03 Heartbeat](code/Pattern3_Heartbeat/Pattern3_Heartbeat.ino) | resting heart rate | startle (+40 BPM) | [Watch](https://youtube.com/shorts/JtvsH8FtjbI) |
 
 ![The finished circuit](images/build.jpg)
 
