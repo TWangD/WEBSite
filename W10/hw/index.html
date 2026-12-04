@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Push, Turn, Blink</title>
+<meta name="description" content="Three rhythmic LED patterns (Morse code, musical rhythms and a heartbeat) played with a button and a knob on an Adafruit HUZZAH32 ESP32 Feather.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* YouTube links and the GitHub link are set in the <script> at the bottom of this file. */
+  :root {
+    --bg: #0f1012;
+    --panel: #17191c;
+    --panel-2: #1f2226;
+    --line: #2b2f35;
+    --text: #e9e7e2;
+    --muted: #9a9890;
+    --led: #ffd34d;
+    --led-glow: rgba(255, 211, 77, .45);
+    --accent: #ff7a1a;
+    --code-bg: #0b0c0e;
+    --max: 980px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6f4ef; --panel: #ffffff; --panel-2: #f0ede6; --line: #e0dbd0;
+      --text: #1b1b1d; --muted: #6a675f; --led: #e0a800; --led-glow: rgba(224,168,0,.35);
+      --accent: #d9590b; --code-bg: #15171a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.65 "Space Grotesk", system-ui, sans-serif;
+  }
+  a { color: var(--led); text-underline-offset: 3px; }
+  img { max-width: 100%; display: block; border-radius: 10px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- header ---------- */
+  header { padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+  .eyebrow { font: 600 13px/1 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font-size: clamp(42px, 8vw, 84px); line-height: .95; margin: 18px 0 18px; letter-spacing: -.02em; }
+  h1 .dot {
+    display: inline-block; width: .42em; height: .42em; border-radius: 50%;
+    background: var(--led); box-shadow: 0 0 24px 6px var(--led-glow);
+    vertical-align: .12em; margin-left: .12em; transition: opacity .05s;
+  }
+  h1 .dot.off { opacity: .12; box-shadow: none; }
+  .lede { font-size: 20px; max-width: 640px; color: var(--text); margin: 0 0 26px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none;
+    font: 500 15px/1 "Space Grotesk", sans-serif;
+  }
+  .btn.primary { background: var(--led); color: #111; border-color: transparent; }
+  .btn:hover { border-color: var(--led); }
+  .morse-readout { margin-top: 18px; font: 13px/1.4 "JetBrains Mono", monospace; color: var(--muted); }
+
+  /* ---------- nav ---------- */
+  nav.toc { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav.toc .wrap { display: flex; gap: 18px; overflow-x: auto; padding-top: 12px; padding-bottom: 12px; white-space: nowrap; }
+  nav.toc a { color: var(--muted); text-decoration: none; font: 500 14px/1 "JetBrains Mono", monospace; }
+  nav.toc a:hover { color: var(--text); }
+
+  /* ---------- sections ---------- */
+  section { padding: 64px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 44px; }
+  h2 { font-size: clamp(28px, 4.5vw, 40px); line-height: 1.1; margin: 0 0 8px; letter-spacing: -.01em; }
+  h2 .num { font: 600 14px/1 "JetBrains Mono", monospace; color: var(--led); display: block; margin-bottom: 12px; letter-spacing: .06em; }
+  h3 { font-size: 19px; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; gap: 28px; grid-template-columns: 1fr 1fr; align-items: start; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 10px 0 0; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.2 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  td code, p code, li code { font: 14px "JetBrains Mono", monospace; background: var(--panel-2); padding: 1px 6px; border-radius: 5px; }
+
+  ul.parts { padding-left: 18px; margin: 0; }
+  ul.parts li { margin-bottom: 4px; }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
+  .control { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .control b { display: block; font: 600 12px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--led); margin-bottom: 8px; }
+  @media (max-width: 520px) { .controls { grid-template-columns: 1fr; } }
+
+  /* video */
+  .video { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .video.vertical { aspect-ratio: 9 / 16; width: 100%; max-width: 380px; margin: 0 auto; }
+  .video.horizontal { aspect-ratio: 16 / 9; width: 100%; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video .placeholder {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+    color: var(--muted); font: 14px/1.5 "JetBrains Mono", monospace;
+  }
+
+  details.code { margin-top: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  details.code summary { cursor: pointer; padding: 12px 16px; font: 600 14px/1.2 "JetBrains Mono", monospace; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  details.code summary::-webkit-details-marker { display: none; }
+  details.code summary::after { content: "+"; color: var(--led); }
+  details.code[open] summary::after { content: "–"; }
+  details.code pre {
+    margin: 0; padding: 16px; background: var(--code-bg); color: #e6e6e6; overflow-x: auto;
+    font: 13px/1.55 "JetBrains Mono", monospace; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; max-height: 520px;
+  }
+  .code-links { display: flex; gap: 14px; padding: 0 16px 12px; font-size: 14px; }
+
+  .lesson { border-left: 3px solid var(--led); padding: 2px 0 2px 16px; margin: 0 0 22px; }
+  .lesson h3 { margin-top: 0; }
+
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
+
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Creative Technology · DIY &amp; Controllerism</div>
+    <h1>Push, Turn, Blink<span class="dot" id="led" aria-hidden="true"></span></h1>
+    <p class="lede">Three rhythmic patterns for a single LED, played live with one button and one knob on an ESP32 microcontroller: Morse code, musical rhythms and a heartbeat.</p>
+    <div class="actions">
+      <a class="btn primary" id="repo-link" href="#" target="_blank" rel="noopener">View code on GitHub</a>
+      <a class="btn" href="#patterns">Watch the patterns</a>
+      <a class="btn" href="#build">How it's built</a>
+    </div>
+    <div class="morse-readout" id="readout" aria-hidden="true">The dot above is blinking: HELLO WORLD!</div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#idea">Idea</a>
+    <a href="#build">Build</a>
+    <a href="#morse">01 Morse</a>
+    <a href="#rhythms">02 Rhythms</a>
+    <a href="#heartbeat">03 Heartbeat</a>
+    <a href="#process">Process</a>
+    <a href="#reflection">Reflection</a>
+  </div>
+</nav>
+
+<main>
+
+<section id="idea">
+  <div class="wrap">
+    <h2><span class="num">THE IDEA</span>One light, played like an instrument</h2>
+    <p>Our reading on DIY culture and controllerism describes musicians who build their own controllers because they want something immediately expressive in their hands, not a mouse and a screen. Moldover coined the word <em>controllerism</em> because the human interface is what makes a performance feel alive.</p>
+    <p>I wanted to try that idea at the smallest possible scale: <strong>one LED, one push button and one knob</strong>. How much rhythm and personality can a single light carry if the controls feel like an instrument? I built three patterns, each based on a rhythm people already know:</p>
+    <table>
+      <tr><th>Pattern</th><th>Carries</th><th>Knob</th><th>Button</th></tr>
+      <tr><td>01 Morse code</td><td>language</td><td>speed</td><td>pause / resume</td></tr>
+      <tr><td>02 Musical rhythms</td><td>a groove</td><td>tempo (60–200 BPM)</td><td>next rhythm</td></tr>
+      <tr><td>03 Heartbeat</td><td>a feeling</td><td>resting heart rate</td><td>startle the heart</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="build">
+  <div class="wrap">
+    <h2><span class="num">THE BUILD</span>Hardware &amp; wiring</h2>
+    <div class="grid">
+      <figure>
+        <img src="images/build.jpg" alt="The finished breadboard: an ESP32 Feather, a lit LED, a push button and a knob connected with jumper wires" loading="lazy">
+        <figcaption>The finished circuit on a half-size breadboard.</figcaption>
+      </figure>
+      <div>
+        <h3 style="margin-top:0">Parts</h3>
+        <ul class="parts">
+          <li>Adafruit HUZZAH32 – ESP32 Feather (stacking headers)</li>
+          <li>Half-size breadboard and jumper wires</li>
+          <li>1 LED and a 220 Ω resistor</li>
+          <li>1 tactile push button</li>
+          <li>1 potentiometer (knob)</li>
+          <li>USB cable to a laptop running the Arduino IDE</li>
+        </ul>
+        <h3>Connections</h3>
+        <table>
+          <tr><th>Part</th><th>Feather pin</th></tr>
+          <tr><td>LED (through 220 Ω resistor)</td><td><code>27</code></td></tr>
+          <tr><td>Push button (to GND)</td><td><code>33</code></td></tr>
+          <tr><td>Knob middle pin</td><td><code>A2</code></td></tr>
+          <tr><td>Knob outer pins</td><td><code>3V</code> and <code>GND</code></td></tr>
+        </table>
+        <p class="muted" style="margin-top:12px;font-size:15px">The same circuit runs all three patterns, so switching patterns only means uploading a different sketch.</p>
+      </div>
+    </div>
+    <figure style="margin-top:32px">
+      <img src="images/wiring-diagram.png" alt="Breadboard wiring diagram for the HUZZAH32 Feather with LED on pin 27, button on pin 33 and knob on A2" loading="lazy">
+      <figcaption>Wiring diagram, drawn in the same orientation as the real board (USB at the top).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<div id="patterns"></div>
+
+<section id="morse">
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <h2><span class="num">PATTERN 01</span>Morse code</h2>
+        <p>The LED spells out <strong>HELLO WORLD!</strong> in International Morse Code, then pauses and repeats.</p>
+        <div class="controls">
+          <div class="control"><b>Knob</b>Speed, from slow and readable (about 3 words per minute) to a fast flicker (about 30 WPM).</div>
+          <div class="control"><b>Button</b>Pauses the message, and resumes it from exactly where it stopped.</div>
+        </div>
+        <h3>How it works</h3>
+        <p>All of Morse code is built on one unit of time: a dot is 1 unit on, a dash is 3, the gap between letters is 3 units off and the gap between words is 7. The sketch turns the message into a list of on/off lengths, and the knob only changes how long one unit lasts. Turning it speeds the whole message up or slows it down while the proportions stay correct, the same way changing the tempo of a song works.</p>
+        <p>The timing uses <code>millis()</code> instead of <code>delay()</code>, so the Feather checks the button and knob constantly and reacts immediately, even in the middle of a letter.</p>
+      </div>
+      <div class="video vertical" data-video="morse"></div>
+    </div>
+    <details class="code" data-src="code/Pattern1_Morse/Pattern1_Morse.ino">
+      <summary>Pattern1_Morse.ino</summary>
+      <div class="code-links"></div>
+      <pre><code>Loading…</code></pre>
+    </details>
+  </div>
+</section>
+
+<section id="rhythms">
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <h2><span class="num">PATTERN 02</span>Musical rhythms</h2>
+        <p>The LED plays three familiar rhythms like a tiny drum machine:</p>
+        <ul class="parts">
+          <li><strong>We Will Rock You</strong>: stomp, stomp, CLAP</li>
+          <li><strong>Son clave (3-2)</strong>: the Latin rhythm behind the “Bo Diddley beat”</li>
+          <li><strong>Shave and a haircut… two bits!</strong></li>
+        </ul>
+        <div class="controls">
+          <div class="control"><b>Knob</b>Tempo, from 60 to 200 BPM.</div>
+          <div class="control"><b>Button</b>Switches to the next rhythm.</div>
+        </div>
+        <h3>How it works</h3>
+        <p>Each rhythm is laid out on a grid of 16th notes, like a step sequencer. Every step is a rest, a soft hit or an accent. Soft hits light the LED dimly and accents light it at full brightness using PWM. Without that difference, “We Will Rock You” was just a row of identical blinks; with it, you can see the stomps and the clap.</p>
+        <p>The LED only stays lit for the first 60% of each step, so two hits in a row read as two separate flashes instead of one long one.</p>
+      </div>
+      <div class="video vertical" data-video="rhythms"></div>
+    </div>
+    <details class="code" data-src="code/Pattern2_Rhythms/Pattern2_Rhythms.ino">
+      <summary>Pattern2_Rhythms.ino</summary>
+      <div class="code-links"></div>
+      <pre><code>Loading…</code></pre>
+    </details>
+  </div>
+</section>
+
+<section id="heartbeat">
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <h2><span class="num">PATTERN 03</span>Heartbeat</h2>
+        <p>The LED pulses with a “lub-dub” double beat: a strong flash, then a softer one, each fading out like a heart monitor.</p>
+        <div class="controls">
+          <div class="control"><b>Knob</b>Resting heart rate, from 40 BPM (asleep) to 160 BPM (running).</div>
+          <div class="control"><b>Button</b>Startles the heart: each press adds 40 BPM, then it slowly calms back down.</div>
+        </div>
+        <h3>How it works</h3>
+        <p>Here the button works as a gesture, not a switch. Pressing it is like scaring someone: the heart rate jumps, then settles back to the knob's resting rate at about 10 BPM per second. Press it several times quickly and the heart races.</p>
+        <p>Each pulse fades along a curve that drops quickly and then trails off, which looks more organic than a straight fade. The heart rate only updates at the start of a beat, so turning the knob never cuts a pulse off halfway through.</p>
+      </div>
+      <div class="video vertical" data-video="heartbeat"></div>
+    </div>
+    <details class="code" data-src="code/Pattern3_Heartbeat/Pattern3_Heartbeat.ino">
+      <summary>Pattern3_Heartbeat.ino</summary>
+      <div class="code-links"></div>
+      <pre><code>Loading…</code></pre>
+    </details>
+  </div>
+</section>
+
+<section id="process">
+  <div class="wrap">
+    <h2><span class="num">PROCESS</span>What went wrong, and what I learned</h2>
+    <p>Getting from code to a working circuit took a few rounds of debugging. These were the main steps:</p>
+
+    <div class="grid" style="margin-top:24px">
+      <div>
+        <div class="lesson">
+          <h3>Adapting to the ESP32</h3>
+          <p>The first version of the code was written for an Arduino Uno. The HUZZAH32 is different: it runs on <strong>3.3 V</strong>, so the knob is powered from <code>3V</code>, never 5 V; its analog readings go from <code>0–4095</code> instead of <code>0–1023</code>; and it uses different pin numbers. I updated all three sketches for pins <code>27</code>, <code>33</code> and <code>A2</code>.</p>
+        </div>
+        <div class="lesson">
+          <h3>A mirrored wiring diagram</h3>
+          <p>My first wiring diagram showed the Feather flipped compared with the real board, so wires ended up on the wrong pins and the circuit didn't work. Redrawing the diagram in the same orientation as the board on my desk (USB at the top) and rebuilding from it fixed this. Lesson: match wires to the pin labels printed on the board, not to a picture.</p>
+        </div>
+        <div class="lesson">
+          <h3>The knob's hidden metal tabs</h3>
+          <p>My potentiometer has two metal mounting tabs that are connected through its metal body. If both tabs go into breadboard rows that are in use, they join those rows together. I put the knob's three pins in neighboring rows and kept the tabs out of rows that carry signals.</p>
+        </div>
+      </div>
+      <div>
+        <div class="lesson">
+          <h3>Testing one part at a time</h3>
+          <p>I also hit a “Compilation error: exit status 1” in the Arduino IDE. That message is only the last line; the real error is printed above it. I set the board to <em>Adafruit ESP32 Feather</em>, started from fresh sketches, and used a small wiring-test sketch that checks the LED, knob and button separately in the Serial Monitor before running the patterns.</p>
+        </div>
+        <figure>
+          <img src="images/serial-monitor.jpg" alt="Arduino IDE Serial Monitor showing Paused, Resumed and Sending: HELLO WORLD!" loading="lazy">
+          <figcaption>The Serial Monitor confirming the Morse pattern's pause/resume button.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <details class="code" data-src="code/Wiring_Test/Wiring_Test.ino">
+      <summary>Wiring_Test.ino</summary>
+      <div class="code-links"></div>
+      <pre><code>Loading…</code></pre>
+    </details>
+  </div>
+</section>
+
+<section id="reflection">
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <h2><span class="num">REFLECTION</span>The interface shapes the instrument</h2>
+        <p>Making these patterns showed me how much a single light can communicate when the timing is right. Morse code carries meaning, the drum patterns carry a groove, and the heartbeat carries emotion, all with the same LED.</p>
+        <p>The controls mattered as much as the patterns. A knob suits continuous change like speed and tempo. A button suits moments: a pause, a switch, a sudden startle. In the heartbeat, the button stopped being a switch and became a gesture. That is the controllerism idea at a very small scale: the interface decides how expressive the instrument feels.</p>
+        <p>Next, I would add a small speaker so each rhythm also makes sound, or use several LEDs as a row of lights for a sequencer.</p>
+      </div>
+      <figure>
+        <img src="images/heartbeat-lit.jpg" alt="The breadboard with the LED glowing during the heartbeat pattern" loading="lazy">
+        <figcaption>The heartbeat pattern mid-pulse.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Built with an Adafruit HUZZAH32 ESP32 Feather and the Arduino IDE · <a id="repo-link-2" href="#" target="_blank" rel="noopener">Source code on GitHub</a>
+  </div>
+</footer>
+
+<script>
+/* ==================================================================
+   1) PASTE YOUR YOUTUBE LINKS BETWEEN THE QUOTES.
+      Any YouTube link works (youtu.be/..., youtube.com/watch?v=...,
+      youtube.com/shorts/...). Leave a link empty to show a placeholder.
+      Set vertical: false for a video filmed sideways (landscape).
+   ================================================================== */
+const VIDEOS = {
+  morse:     { url: "", vertical: true },
+  rhythms:   { url: "", vertical: true },
+  heartbeat: { url: "", vertical: true },
+};
+
+/* ==================================================================
+   2) WHERE THIS PROJECT LIVES ON GITHUB.
+   ================================================================== */
+const REPO_URL = "https://github.com/TWangD/WEBSite";
+const BRANCH = "main";
+const FOLDER = "W10/hw";   // this project's folder inside the repo
+
+/* ---------- nothing below needs editing ---------- */
+(function () {
+  const FOLDER_URL = `${REPO_URL}/tree/${BRANCH}/${FOLDER}`;
+  document.querySelectorAll("#repo-link, #repo-link-2").forEach(a => { a.href = FOLDER_URL; });
+
+  // YouTube embeds
+  function youtubeId(url) {
+    if (!url) return null;
+    const m = url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  document.querySelectorAll("[data-video]").forEach(box => {
+    const v = VIDEOS[box.dataset.video] || {};
+    box.classList.add(v.vertical === false ? "horizontal" : "vertical");
+    const id = youtubeId(v.url);
+    if (id) {
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
+      f.title = "Project video";
+      f.loading = "lazy";
+      f.allow = "accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen";
+      f.allowFullscreen = true;
+      box.appendChild(f);
+    } else {
+      box.innerHTML = '<div class="placeholder">Video coming soon</div>';
+    }
+  });
+
+  // Code panels: load the .ino file when opened
+  document.querySelectorAll("details.code").forEach(d => {
+    const src = d.dataset.src;
+    const links = d.querySelector(".code-links");
+    const gh = `${REPO_URL}/blob/${BRANCH}/${FOLDER}/${src}`;
+    links.innerHTML = `<a href="${gh}" target="_blank" rel="noopener">View on GitHub</a><a href="${src}" download>Download .ino</a>`;
+    let loaded = false;
+    d.addEventListener("toggle", () => {
+      if (!d.open || loaded) return;
+      loaded = true;
+      const pre = d.querySelector("code");
+      fetch(src).then(r => { if (!r.ok) throw 0; return r.text(); })
+        .then(t => { pre.textContent = t; })
+        .catch(() => { pre.textContent = "Open the file on GitHub using the link above."; });
+    });
+  });
+
+  // The header dot blinks HELLO WORLD! in Morse
+  const led = document.getElementById("led");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const M = { H: "....", E: ".", L: ".-..", O: "---", W: ".--", R: ".-.", D: "-..", "!": "-.-.--" };
+  const steps = [];
+  for (const word of "HELLO WORLD!".split(" ")) {
+    for (const ch of word) {
+      for (const s of M[ch]) { steps.push([1, s === "." ? 1 : 3]); steps.push([0, 1]); }
+      steps[steps.length - 1] = [0, 3];
+    }
+    steps[steps.length - 1] = [0, 7];
+  }
+  const UNIT = 140;
+  let i = 0;
+  (function tick() {
+    const [on, len] = steps[i];
+    led.classList.toggle("off", !on);
+    i = (i + 1) % steps.length;
+    setTimeout(tick, len * UNIT);
+  })();
+})();
+</script>
+</body>
+</html>
