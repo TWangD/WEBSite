@@ -51,8 +51,8 @@ main{position:relative;z-index:2}
 :focus-visible{outline:1px solid currentColor;outline-offset:6px}
 
 /* ---------- statement ---------- */
-.statement{min-height:100svh;display:grid;align-content:center;padding:120px 28px 80px}
-.statement h1{font:300 clamp(40px,7.2vw,112px)/1 var(--serif);letter-spacing:-.025em;margin:0 auto;max-width:13ch;text-align:center}
+.statement{min-height:100svh;display:grid;align-content:start;padding:clamp(120px,17vh,190px) 28px 80px}
+.statement h1{font:300 clamp(40px,6.2vw,96px)/1 var(--serif);letter-spacing:-.025em;margin:0 auto;max-width:15ch;text-align:center}
 .statement h1 em{font-style:italic}
 .statement p{margin:34px auto 0;max-width:36ch;text-align:center;color:#6f6f6c;font-size:15px;line-height:1.6}
 .emerge{filter:blur(14px);opacity:0;transition:filter 2.2s var(--ease),opacity 2.2s var(--ease)}
@@ -166,7 +166,7 @@ body.index-open .c-bl,body.index-open .c-br{opacity:0}
 <main>
   <section class="statement">
     <h1 class="emerge">Ten weeks of small experiments, <em>hung on one wall.</em></h1>
-    <p class="emerge d1">Code, light, cats, fish and a blinking LED. Rest the cursor on a piece to stop the wall from turning, then click to step inside.</p>
+    <p class="emerge d1">Code, light, cats, fish and a blinking LED, by a creek where golden trout swim. Rest the cursor on a piece to stop the wall from turning, then click to step inside.</p>
   </section>
 
   <section class="gallery" id="works" aria-label="Weekly works">
@@ -264,7 +264,7 @@ function reveal(){
   document.querySelectorAll(".emerge").forEach(el => io.observe(el));
 }
 
-/* ---------------- plaster wall (WebGL relief) ---------------- */
+/* ---------------- plaster wall: forest, creek and golden trout (WebGL) ---------------- */
 const wall = (function(){
   const cv = $("wall");
   const gl = cv.getContext("webgl", {antialias:false});
@@ -275,34 +275,107 @@ const wall = (function(){
   const fs = `
   precision highp float;
   varying vec2 v;
-  uniform sampler2D H; uniform vec2 R; uniform vec2 M; uniform float P; uniform float S; uniform float L; uniform float T;
+  uniform sampler2D H;   /* r: relief  g: creek bed */
+  uniform sampler2D F;   /* trout: r height  g body  b band/eye */
+  uniform vec2 R; uniform vec2 M; uniform float P; uniform float S; uniform float L; uniform float T;
+  float AR;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-  vec2 warp(vec2 uv){ vec2 c=uv-.5; return .5+c/(1.+S*.22); }      /* reliefs drift toward the edges on scroll */
-  float height(vec2 uv){
-    float h=texture2D(H,warp(uv)).r;
-    vec2 px=uv*R;
-    h+=noise(px*.012)*.05+noise(px*.06)*.012;                    /* plaster mottling */
-    vec2 d=(uv-M)*vec2(R.x/R.y,1.);
-    float r=.11;
-    h-=P*.55*exp(-dot(d,d)/(r*r));                                /* pressing into the plaster */
-    h+=P*.10*exp(-dot(d,d)/(r*r*3.2));                            /* slight swell around it */
+  /* creek centre line, screen space with y pointing down — must match the JS */
+  float cy(float x){return .86+.045*sin(x*5.2+.8)+.018*sin(x*11.+2.);}
+  float cyd(float x){return .234*cos(x*5.2+.8)+.198*cos(x*11.+2.);}
+  vec2 warp(vec2 q){vec2 c=q-.5;return .5+c/(1.+S*.18);}
+
+  vec3 trout(vec2 q){
+    vec3 acc=vec3(0.);
+    for(int i=0;i<3;i++){
+      float fi=float(i);
+      float Ls=(.17-fi*.035)*clamp(AR*.85,.55,1.);
+      float x=1.2-fract(T*(.009+fi*.0035)+fi*.37)*1.4;           /* swimming upstream, right to left */
+      vec2 c=vec2(x, cy(x)+(fi-1.)*.02+sin(T*.4+fi)*.006);
+      vec2 d=(q-c)*vec2(AR,1.);
+      if(dot(d,d)>Ls*Ls*.36) continue;
+      vec2 dir=normalize(vec2(AR,cyd(x)));
+      float lx=dot(d,dir), ly=dot(d,vec2(-dir.y,dir.x));
+      float u=lx/Ls+.5;
+      ly+=sin(u*5.5-T*5.5-fi*2.)*.05*Ls*smoothstep(.2,1.,u);   /* tail sway */
+      float w=ly/(Ls*.32)+.5;
+      if(u<0.||u>1.||w<0.||w>1.) continue;
+      acc=max(acc,texture2D(F,vec2(u,1.-w)).rgb);
+    }
+    return acc;
+  }
+  float calm(vec2 q){ /* soften the relief behind the headline */
+    vec2 d=(q-vec2(.5,.42))/vec2(max(.26,.42/AR),.34); return 1.-.72*exp(-dot(d,d)); }
+  float hScene(vec2 q){
+    vec4 s=texture2D(H,vec2(q.x,1.-q.y));
+    return s.r*calm(q)-s.g*.5;
+  }
+  float hLow(vec2 q){
+    vec4 s=texture2D(H,vec2(q.x,1.-q.y));
+    return s.r*calm(q)-s.g*.5+trout(q).r*.8;
+  }
+  float hFull(vec2 q, vec2 qs){
+    vec4 s=texture2D(H,vec2(q.x,1.-q.y));
+    float h=s.r*calm(q)-s.g*.5+trout(q).r*.8;
+    vec2 px=qs*R;
+    h+=noise(px*.012)*.045+noise(px*.07)*.01;                       /* plaster mottling */
+    h+=s.g*(sin(q.x*120.+q.y*30.-T*1.6)*.006+noise(vec2(q.x*40.-T*.3,q.y*60.))*.012); /* moving water */
+    vec2 d=(qs-M)*vec2(AR,1.);
+    h-=P*.22*exp(-dot(d,d)/.01);                                    /* pressing into the plaster */
+    h+=P*.05*exp(-dot(d,d)/.035);
     return h;
   }
   void main(){
-    vec2 e=1.5/R;
-    float hx=height(v+vec2(e.x,0.))-height(v-vec2(e.x,0.));
-    float hy=height(v+vec2(0.,e.y))-height(v-vec2(0.,e.y));
-    vec3 n=normalize(vec3(-hx*9.,-hy*9.,1.));
-    float a=2.35+L;                                               /* raking light, swings per work */
-    vec3 ld=normalize(vec3(cos(a),sin(a),.62));
+    AR=R.x/R.y;
+    vec2 qs=vec2(v.x,1.-v.y);
+    vec2 q=warp(qs+(M-.5)*.006);                                    /* a little parallax with the cursor */
+    vec2 e=vec2(1.3/R.x,1.3/R.y);
+    float h0=hFull(q,qs);
+    float hx=hFull(q+vec2(e.x,0.),qs+vec2(e.x,0.))-hFull(q-vec2(e.x,0.),qs-vec2(e.x,0.));
+    float hy=hFull(q+vec2(0.,e.y),qs+vec2(0.,e.y))-hFull(q-vec2(0.,e.y),qs-vec2(0.,e.y));
+    vec3 n=normalize(vec3(-hx*10.,-hy*10.,1.));
+    float a=-2.3+L;                                                 /* raking light from the upper left */
+    vec3 ld=normalize(vec3(cos(a),sin(a),.58));
     float dif=dot(n,ld);
-    float h=height(v);
-    vec3 col=vec3(232./255.)*(.84+.22*dif) + pow(max(dif,0.),24.)*.035;
-    col*=.97+.03*smoothstep(-.05,.35,h);
-    col+=(hash(v*R+fract(T))-.5)*.018;                            /* grain */
-    col*=.94+.06*smoothstep(1.25,.35,length((v-.5)*vec2(1.,.8)));
+
+    /* cast shadows: walk toward the light and see if the relief rises above the ray */
+    vec2 l2=normalize(ld.xy);
+    float sh=1.;
+    float t=0.;
+    for(int i=1;i<15;i++){
+      t+=.0022*float(i)*.55;
+      vec2 p=q+vec2(l2.x/AR,l2.y)*t;
+      float rise=hLow(p)-(h0+t*26.);
+      sh=min(sh,1.-clamp(rise*3.,0.,1.)*.6);
+    }
+    /* ambient occlusion in the hollows */
+    float r=.014;
+    float avg=(hScene(q+vec2(r/AR,0.))+hScene(q-vec2(r/AR,0.))+hScene(q+vec2(0.,r))+hScene(q-vec2(0.,r)))*.25;
+    float ao=clamp(1.-(avg-hScene(q))*.9,.72,1.);
+
+    float flat0=ld.z;
+    vec3 col=vec3(.91)*(1.+.8*(dif*sh-flat0))*ao;
+
+    vec4 s=texture2D(H,vec2(q.x,1.-q.y));
+    float water=s.g;
+    vec3 hv=normalize(ld+vec3(0.,0.,1.));
+    float spec=pow(max(dot(n,hv),0.),60.);
+    col=mix(col,col*vec3(.925,.955,.975),water*.85)+spec*water*.25*sh;
+
+    vec3 tr=trout(q);
+    if(tr.g>.01){
+      vec3 gold=vec3(.88,.66,.24);
+      vec3 band=vec3(.86,.34,.14);
+      vec3 base=mix(gold,band,smoothstep(.05,.5,tr.b)*.75);
+      base*=.92+.16*hash(floor(q*R*.5));                            /* scale sparkle */
+      vec3 gc=base*(.32+1.05*max(dif,0.)*sh)+pow(max(dot(n,hv),0.),34.)*vec3(1.,.9,.65)*.85*sh;
+      gc=mix(gc,vec3(.05,.04,.03),smoothstep(.85,.95,tr.b));        /* eye */
+      col=mix(col,gc,smoothstep(.0,.6,tr.g));
+    }
+    col+=(hash(v*R+fract(T))-.5)*.016;                              /* grain */
+    col*=.93+.07*smoothstep(1.25,.35,length((v-.5)*vec2(1.,.8)));
     gl_FragColor=vec4(col,1.);
   }`;
   function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
@@ -315,74 +388,147 @@ const wall = (function(){
   const loc = gl.getAttribLocation(pr,"p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
   const U = n => gl.getUniformLocation(pr,n);
   const uR=U("R"),uM=U("M"),uP=U("P"),uS=U("S"),uL=U("L"),uT=U("T");
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.uniform1i(U("H"),0); gl.uniform1i(U("F"),1);
+  function makeTex(unit){
+    const t=gl.createTexture(); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    return t;
+  }
+  const texH=makeTex(0), texF=makeTex(1);
+  function upload(unit,tex,canvas){
+    gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,canvas);
+  }
 
-  /* sculpt the relief: white shapes blurred and stacked into a height map */
-  function sculpt(w,h){
-    const c = document.createElement("canvas"); c.width=w; c.height=h;
-    const x = c.getContext("2d");
+  /* blurred shapes stacked into a height map; shadowOffset trick so blur works in every browser */
+  function sculptor(x,s){
+    const OFF=x.canvas.width*4;
+    return {
+      relief(path, rgb, passes){
+        for(const [b,a] of passes){
+          x.save(); x.shadowColor=`rgba(${rgb},${a})`; x.shadowBlur=Math.max(.5,b*s); x.shadowOffsetX=OFF;
+          x.translate(-OFF,0); x.fillStyle="#000"; x.beginPath(); path(); x.fill(); x.restore();
+        }
+      },
+      line(path, rgb, width, a, blur){
+        x.save(); x.shadowColor=`rgba(${rgb},${a})`; x.shadowBlur=Math.max(.5,blur*s); x.shadowOffsetX=OFF;
+        x.translate(-OFF,0); x.strokeStyle="#000"; x.lineWidth=width*s; x.lineCap="round"; x.lineJoin="round";
+        x.beginPath(); path(); x.stroke(); x.restore();
+      }
+    };
+  }
+
+  /* ---------- the forest and the creek ---------- */
+  const cyJS = X => .86+.045*Math.sin(X*5.2+.8)+.018*Math.sin(X*11+2);
+  function sculptScene(w,h){
+    const c=document.createElement("canvas"); c.width=w; c.height=h;
+    const x=c.getContext("2d");
     x.fillStyle="#000"; x.fillRect(0,0,w,h);
     x.globalCompositeOperation="lighter";
-    const s = Math.min(w,h), OFF = w*4;
-    function relief(path, passes=[[.05,.28],[.022,.32],[.007,.34]]){
-      for (const [b,a] of passes){
-        x.save(); x.shadowColor=`rgba(255,255,255,${a})`; x.shadowBlur=b*s; x.shadowOffsetX=OFF;
-        x.translate(-OFF,0); x.fillStyle="#fff"; x.beginPath(); path(); x.fill(); x.restore();
+    const s=Math.min(w,h), K=sculptor(x,s);
+    const RED="255,0,0", GRN="0,255,0";
+    let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+    /* distant Sierra ridge */
+    K.relief(()=>{
+      x.moveTo(0,h*1.3);
+      const pts=[[0,.30],[.08,.22],[.15,.27],[.24,.15],[.31,.22],[.38,.18],[.47,.26],[.55,.12],[.63,.21],[.7,.17],[.79,.25],[.87,.16],[.94,.23],[1,.2]];
+      for(const [px,py] of pts) x.lineTo(px*w,py*h);
+      x.lineTo(w,h*1.3); x.lineTo(0,h*1.3); x.closePath();
+    }, RED, [[.03,.12],[.012,.14],[.005,.1]]);
+    /* snow gullies on the ridge */
+    for(const [px,py] of [[.24,.15],[.55,.12],[.87,.16]])
+      K.line(()=>{ x.moveTo(px*w,py*h); x.lineTo((px+.015)*w,(py+.07)*h); }, RED, .004, .12, .004);
+
+    function pine(cx,base,ht,wd,depth){
+      const X=cx*w, B=base*h, Hh=ht*h, W=wd*Math.min(h,w*.8);
+      const P=depth, pass=k=>[[.24*W/s,.24*P*k],[.1*W/s,.3*P*k],[.04*W/s,.28*P*k]];
+      K.relief(()=>{ x.rect(X-W*.035,B-Hh*.16,W*.07,Hh*.17); }, RED, pass(.8));
+      const tiers=6;
+      for(let t=0;t<tiers;t++){
+        const yb=B-Hh*(.12+t*.142), ya=B-Hh*(.34+t*.142), hw=W*(1-t*.15)/2;
+        const droop=(yb-ya)*.18;
+        K.relief(()=>{
+          x.moveTo(X-hw,yb);
+          x.quadraticCurveTo(X-hw*.35,yb-(yb-ya)*.35,X,ya);
+          x.quadraticCurveTo(X+hw*.35,yb-(yb-ya)*.35,X+hw,yb);
+          x.quadraticCurveTo(X+hw*.5,yb-droop*.2,X+hw*.25,yb-droop);
+          x.quadraticCurveTo(X,yb+droop*.4,X-hw*.25,yb-droop);
+          x.quadraticCurveTo(X-hw*.5,yb-droop*.2,X-hw,yb);
+        }, RED, pass(.55));
+        /* needle strokes on each tier */
+        for(let k=0;k<3;k++){ const fx=(k-1)/1.6;
+          K.line(()=>{ x.moveTo(X+fx*hw*.3,ya+(yb-ya)*.35); x.lineTo(X+fx*hw*.85,yb-droop*.3); }, RED, W*.01/s, .06*P, .003); }
       }
+      K.relief(()=>{ x.moveTo(X,B-Hh*1.02); x.lineTo(X-W*.05,B-Hh*.82); x.lineTo(X+W*.05,B-Hh*.82); x.closePath(); }, RED, pass(.5));
     }
-    function line(path, width, a=.35, blur=.006){
-      x.save(); x.shadowColor=`rgba(255,255,255,${a})`; x.shadowBlur=blur*s; x.shadowOffsetX=OFF;
-      x.translate(-OFF,0); x.strokeStyle="#fff"; x.lineWidth=width*s; x.lineCap="round";
-      x.beginPath(); path(); x.stroke(); x.restore();
+    /* far tree line */
+    const nFar=Math.max(10,Math.round(34*Math.min(1,w/h/1.6)));
+    for(let i=0;i<nFar;i++){ const px=i/(nFar-1)+(rnd()-.5)*.02;
+      pine(px,.46+rnd()*.03,.06+rnd()*.04,.035+rnd()*.012,.3); }
+    /* middle trees */
+    for(const [px,b,ht] of [[.25,.66,.26],[.76,.67,.24],[.31,.62,.17],[.69,.63,.19]]) pine(px,b,ht,ht*.42,.55);
+    /* big trees at the edges */
+    for(const [px,b,ht] of [[.03,.84,.7],[.12,.8,.55],[.19,.76,.42],[.97,.83,.68],[.89,.79,.53],[.82,.75,.4]]) pine(px,b,ht,ht*.44,.9);
+
+    /* creek bed (green channel) with its banks and stones (red) */
+    const path=(off)=>{ for(let i=0;i<=60;i++){ const X=-.05+i*1.1/60; const Y=cyJS(X)+off(X);
+      i?x.lineTo(X*w,Y*h):x.moveTo(X*w,Y*h);} };
+    const halfW=X=>.045+.012*Math.sin(X*7+1);
+    K.relief(()=>{ path(X=>-halfW(X)); for(let i=60;i>=0;i--){ const X=-.05+i*1.1/60; x.lineTo(X*w,(cyJS(X)+halfW(X))*h);} x.closePath(); },
+      GRN, [[.02,.4],[.008,.4],[.002,.3]]);
+    K.line(()=>path(X=>-halfW(X)-.008), RED, .012, .28, .01);
+    K.line(()=>path(X=> halfW(X)+.008), RED, .012, .25, .01);
+    for(const [px,dy,r] of [[.09,.03,.018],[.31,-.03,.014],[.46,.035,.02],[.6,-.035,.012],[.83,.03,.017],[.93,-.028,.012]]){
+      K.relief(()=>x.ellipse(px*w,(cyJS(px)+dy)*h,r*s*1.4,r*s,0,0,Math.PI*2), RED, [[.012,.3],[.005,.35],[.0015,.3]]);
     }
-    function trout(cx,cy,len,ang,flip=1){
-      const Lx=len*s, Hh=Lx*.2;
-      const T=(px,py)=>{const ca=Math.cos(ang),sa=Math.sin(ang);px*=flip;return [cx*w+px*ca-py*sa, cy*h+px*sa+py*ca];};
-      const mv=(a,b)=>x.moveTo(...T(a,b)), qc=(a,b,c,d)=>x.quadraticCurveTo(...T(a,b),...T(c,d)), lt=(a,b)=>x.lineTo(...T(a,b));
-      relief(()=>{ mv(-Lx*.5,0); qc(-Lx*.12,-Hh*1.15, Lx*.3,-Hh*.24); lt(Lx*.37,-Hh*.12); lt(Lx*.37,Hh*.12);
-                   lt(Lx*.3,Hh*.24); qc(-Lx*.12,Hh*1.1, -Lx*.5,0); });
-      relief(()=>{ mv(Lx*.34,-Hh*.08); lt(Lx*.6,-Hh*.72); qc(Lx*.52,0,Lx*.6,Hh*.72); lt(Lx*.34,Hh*.08); },
-             [[.03,.24],[.012,.3],[.004,.3]]);
-      relief(()=>{ mv(-Lx*.05,-Hh*.62); qc(Lx*.02,-Hh*1.25, Lx*.16,-Hh*.5); }, [[.012,.22],[.004,.26]]);
-      relief(()=>{ mv(-Lx*.2,Hh*.55); qc(-Lx*.12,Hh*1.05, -Lx*.02,Hh*.62); }, [[.012,.2],[.004,.24]]);
-      line(()=>{ mv(-Lx*.3,-Hh*.62); qc(-Lx*.24,0,-Lx*.3,Hh*.6); }, .004, .32);
-      for (let i=0;i<7;i++){ const px=-Lx*.18+i*Lx*.07;
-        line(()=>{ mv(px,-Hh*.35); qc(px+Lx*.03,0,px,Hh*.35); }, .0022, .18, .004); }
-      x.save(); x.globalCompositeOperation="source-over"; x.fillStyle="rgba(0,0,0,.55)";
-      x.beginPath(); x.arc(...T(-Lx*.4,-Hh*.12), Lx*.018, 0, Math.PI*2); x.fill(); x.restore();
-    }
-    function reed(bx,lean,hgt,wid){
-      relief(()=>{ const X=bx*w, Y=h*1.02, tx=X+lean*s, ty=Y-hgt*s, W=wid*s;
-        x.moveTo(X-W,Y); x.quadraticCurveTo(X+lean*s*.2, Y-hgt*s*.6, tx, ty);
-        x.quadraticCurveTo(X+lean*s*.25+W*.6, Y-hgt*s*.55, X+W, Y); }, [[.018,.25],[.007,.3],[.002,.3]]);
-    }
-    function ripples(cx,cy,n,r0,gap){
-      for (let i=0;i<n;i++){ const r=(r0+i*gap)*s;
-        line(()=>x.ellipse(cx*w,cy*h,r,r*.34,0,0,Math.PI*2), .006, .3-i*.04, .01); }
-    }
-    trout(.18,.74,.42,-.18);
-    trout(.86,.22,.26,.22,-1);
-    trout(.93,.62,.14,-.1,-1); trout(.84,.7,.11,-.05,-1); trout(.95,.76,.09,.05,-1);
-    reed(.04,.06,.42,.012); reed(.075,-.03,.30,.01); reed(.11,.09,.36,.011);
-    reed(.72,-.05,.22,.009); reed(.76,.04,.3,.011);
-    ripples(.16,.16,4,.06,.045);
-    ripples(.6,.9,3,.05,.04);
     return c;
   }
 
+  /* ---------- one golden trout, head on the left ---------- */
+  function sculptTrout(){
+    const W=512,Hh=164, c=document.createElement("canvas"); c.width=W; c.height=Hh;
+    const x=c.getContext("2d"); x.fillStyle="#000"; x.fillRect(0,0,W,Hh);
+    x.globalCompositeOperation="lighter";
+    const K=sculptor(x,1), RED="255,0,0", GRN="0,255,0", BLU="0,0,255";
+    const my=82;
+    const body=()=>{ x.moveTo(22,my+4); x.bezierCurveTo(40,my-40,150,my-50,250,my-34); x.bezierCurveTo(330,my-22,380,my-12,404,my-8);
+      x.lineTo(404,my+8); x.bezierCurveTo(380,my+14,330,my+26,250,my+36); x.bezierCurveTo(150,my+48,48,my+38,22,my+4); };
+    const tail=()=>{ x.moveTo(396,my-6); x.quadraticCurveTo(440,my-38,500,my-56); x.quadraticCurveTo(478,my,500,my+56);
+      x.quadraticCurveTo(440,my+38,396,my+6); x.closePath(); };
+    const dorsal=()=>{ x.moveTo(200,my-38); x.quadraticCurveTo(222,my-78,268,my-70); x.quadraticCurveTo(262,my-48,272,my-32); x.closePath(); };
+    const adipose=()=>{ x.moveTo(340,my-20); x.quadraticCurveTo(352,my-36,364,my-17); x.closePath(); };
+    const pect=()=>{ x.moveTo(110,my+22); x.quadraticCurveTo(128,my+62,162,my+58); x.quadraticCurveTo(146,my+40,140,my+22); x.closePath(); };
+    const pelvic=()=>{ x.moveTo(236,my+32); x.quadraticCurveTo(250,my+62,276,my+58); x.quadraticCurveTo(266,my+44,270,my+30); x.closePath(); };
+    const anal=()=>{ x.moveTo(306,my+24); x.quadraticCurveTo(318,my+54,344,my+48); x.quadraticCurveTo(336,my+34,342,my+18); x.closePath(); };
+    for(const f of [tail,dorsal,adipose,pect,pelvic,anal]){
+      K.relief(f, RED, [[5,.3],[1.5,.35]]);
+      K.relief(f, GRN, [[1,1]]);
+    }
+    K.relief(body, RED, [[22,.42],[9,.38],[3,.3]]);
+    K.relief(body, GRN, [[1.2,1]]);
+    /* fin rays and gill plate */
+    for(let i=0;i<6;i++) K.line(()=>{ x.moveTo(214+i*10,my-36); x.lineTo(226+i*8,my-68+i*3); }, RED, 1.2, .25, .6);
+    for(let i=0;i<6;i++) K.line(()=>{ x.moveTo(410,my+(i-2.5)*3); x.lineTo(480,my+(i-2.5)*17); }, RED, 1.2, .2, .6);
+    K.line(()=>{ x.moveTo(92,my-30); x.quadraticCurveTo(110,my,90,my+30); }, RED, 2.2, .35, 1);
+    /* the red-orange lateral band, parr marks and the eye (blue channel) */
+    K.line(()=>{ x.moveTo(70,my+4); x.bezierCurveTo(160,my-2,300,my+2,400,my); }, BLU, 14, .5, 6);
+    for(let i=0;i<9;i++) K.relief(()=>x.ellipse(120+i*30,my+2,8,15,0,0,Math.PI*2), BLU, [[3,.22]]);
+    K.relief(()=>x.arc(58,my-8,7,0,Math.PI*2), BLU, [[.8,1]]);
+    K.relief(()=>x.arc(58,my-8,9,0,Math.PI*2), RED, [[2,.25]]);
+    return c;
+  }
+  upload(1,texF,sculptTrout());
+
+  let scale=Math.min(1,devicePixelRatio||1);
   function resize(){
-    const dpr = Math.min(1.5, devicePixelRatio||1);
-    const W = Math.round(innerWidth*dpr), Hh = Math.round(innerHeight*dpr);
+    const W=Math.round(innerWidth*scale), Hh=Math.round(innerHeight*scale);
     cv.width=W; cv.height=Hh; gl.viewport(0,0,W,Hh);
-    const hm = sculpt(Math.round(innerWidth*.6), Math.round(innerHeight*.6));
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,hm);
+    upload(0,texH,sculptScene(Math.round(innerWidth*.7),Math.round(innerHeight*.7)));
     gl.uniform2f(uR,W,Hh);
   }
   let rt, lastW=innerWidth;
@@ -392,16 +538,23 @@ const wall = (function(){
 
   const target=[.5,.5], m=[.5,.5]; let press=0, lightNow=0, lastP=null;
   addEventListener("pointermove", e => {
-    target[0]=e.clientX/innerWidth; target[1]=1-e.clientY/innerHeight;
+    target[0]=e.clientX/innerWidth; target[1]=e.clientY/innerHeight;
     if(lastP){ const sp=Math.hypot(e.clientX-lastP[0],e.clientY-lastP[1]); press=Math.min(1,press+sp*.004); }
     lastP=[e.clientX,e.clientY];
   }, {passive:true});
+
+  /* if the computer struggles, draw the wall at a lower resolution */
+  let slow=0, frames=0, prev=performance.now();
   function draw(t){
+    const dt=t-prev; prev=t;
+    if(frames++>30 && scale>.5){ slow = dt>28 ? slow+1 : Math.max(0,slow-1);
+      if(slow>40){ scale=Math.max(.5,scale-.2); slow=0; resize(); } }
     m[0]+=(target[0]-m[0])*.08; m[1]+=(target[1]-m[1])*.08;
     press*=.985;
     lightNow+=(api.light-lightNow)*.03;
     gl.uniform2f(uM,m[0],m[1]); gl.uniform1f(uP,reduced?0:press);
-    gl.uniform1f(uS,Math.min(1.5,scrollY/innerHeight)); gl.uniform1f(uL,lightNow); gl.uniform1f(uT,(t*.001)%10);
+    gl.uniform1f(uS,Math.min(1.5,scrollY/innerHeight)); gl.uniform1f(uL,lightNow);
+    gl.uniform1f(uT,reduced?20.:t*.001);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     requestAnimationFrame(draw);
   }
