@@ -84,6 +84,10 @@
   th { font: 600 12px/1.2 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
   td code, p code, li code { font: 14px "JetBrains Mono", monospace; background: var(--panel-2); padding: 1px 6px; border-radius: 5px; }
 
+  ul.pts { margin: 12px 0 16px; padding-left: 20px; }
+  ul.pts li { margin-bottom: 6px; }
+  ul.pts li::marker { color: var(--led); }
+  .tag { font: 600 12px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--led); margin-right: 6px; }
   ul.parts { padding-left: 18px; margin: 0; }
   ul.parts li { margin-bottom: 4px; }
 
@@ -127,7 +131,7 @@
   <div class="wrap">
     <div class="eyebrow">Creative Technology · DIY &amp; Controllerism</div>
     <h1>Push, Turn, Blink<span class="dot" id="led" aria-hidden="true"></span></h1>
-    <p class="lede">Three rhythmic patterns for a single LED, played live with one button and one knob on an ESP32 microcontroller: Morse code, musical rhythms and a heartbeat.</p>
+    <p class="lede">One LED, one button, one knob. Three rhythmic patterns on an ESP32.</p>
     <div class="actions">
       <a class="btn primary" id="repo-link" href="#" target="_blank" rel="noopener">View code on GitHub</a>
       <a class="btn" href="#patterns">Watch the patterns</a>
@@ -145,7 +149,6 @@
     <a href="#rhythms">02 Rhythms</a>
     <a href="#heartbeat">03 Heartbeat</a>
     <a href="#process">Process</a>
-    <a href="#reflection">Reflection</a>
   </div>
 </nav>
 
@@ -154,13 +157,16 @@
 <section id="idea">
   <div class="wrap">
     <h2><span class="num">THE IDEA</span>One light, played like an instrument</h2>
-    <p>Our reading on DIY culture and controllerism describes musicians who build their own controllers because they want something immediately expressive in their hands, not a mouse and a screen. Moldover coined the word <em>controllerism</em> because the human interface is what makes a performance feel alive.</p>
-    <p>I wanted to try that idea at the smallest possible scale: <strong>one LED, one push button and one knob</strong>. How much rhythm and personality can a single light carry if the controls feel like an instrument? I built three patterns, each based on a rhythm people already know:</p>
+    <ul class="pts">
+      <li>Inspired by <em>controllerism</em>: instruments you play with your hands, not a screen</li>
+      <li>One LED, one button, one knob</li>
+      <li>Three familiar rhythms: language, groove, heartbeat</li>
+    </ul>
     <table>
-      <tr><th>Pattern</th><th>Carries</th><th>Knob</th><th>Button</th></tr>
-      <tr><td>01 Morse code</td><td>language</td><td>speed</td><td>pause / resume</td></tr>
-      <tr><td>02 Musical rhythms</td><td>a groove</td><td>tempo (60–200 BPM)</td><td>next rhythm</td></tr>
-      <tr><td>03 Heartbeat</td><td>a feeling</td><td>resting heart rate</td><td>startle the heart</td></tr>
+      <tr><th>Pattern</th><th>Knob</th><th>Button</th></tr>
+      <tr><td>01 Morse code</td><td>speed</td><td>pause / resume</td></tr>
+      <tr><td>02 Musical rhythms</td><td>tempo (60–200 BPM)</td><td>next rhythm</td></tr>
+      <tr><td>03 Heartbeat</td><td>resting heart rate</td><td>startle the heart</td></tr>
     </table>
   </div>
 </section>
@@ -171,32 +177,28 @@
     <div class="grid">
       <figure>
         <img src="images/build.jpg" alt="The finished breadboard: an ESP32 Feather, a lit LED, a push button and a knob connected with jumper wires" loading="lazy">
-        <figcaption>The finished circuit on a half-size breadboard.</figcaption>
       </figure>
       <div>
         <h3 style="margin-top:0">Parts</h3>
-        <ul class="parts">
-          <li>Adafruit HUZZAH32 – ESP32 Feather (stacking headers)</li>
-          <li>Half-size breadboard and jumper wires</li>
-          <li>1 LED and a 220 Ω resistor</li>
-          <li>1 tactile push button</li>
-          <li>1 potentiometer (knob)</li>
-          <li>USB cable to a laptop running the Arduino IDE</li>
+        <ul class="pts">
+          <li>Adafruit HUZZAH32 ESP32 Feather</li>
+          <li>Half-size breadboard, jumper wires</li>
+          <li>LED + 220 Ω resistor</li>
+          <li>Push button</li>
+          <li>Potentiometer (knob)</li>
         </ul>
         <h3>Connections</h3>
         <table>
           <tr><th>Part</th><th>Feather pin</th></tr>
-          <tr><td>LED (through 220 Ω resistor)</td><td><code>27</code></td></tr>
-          <tr><td>Push button (to GND)</td><td><code>33</code></td></tr>
+          <tr><td>LED (via resistor)</td><td><code>27</code></td></tr>
+          <tr><td>Button (to GND)</td><td><code>33</code></td></tr>
           <tr><td>Knob middle pin</td><td><code>A2</code></td></tr>
-          <tr><td>Knob outer pins</td><td><code>3V</code> and <code>GND</code></td></tr>
+          <tr><td>Knob outer pins</td><td><code>3V</code>, <code>GND</code></td></tr>
         </table>
-        <p class="muted" style="margin-top:12px;font-size:15px">The same circuit runs all three patterns, so switching patterns only means uploading a different sketch.</p>
       </div>
     </div>
     <figure style="margin-top:32px">
       <img src="images/wiring-diagram.png" alt="Breadboard wiring diagram for the HUZZAH32 Feather with LED on pin 27, button on pin 33 and knob on A2" loading="lazy">
-      <figcaption>Wiring diagram, drawn in the same orientation as the real board (USB at the top).</figcaption>
     </figure>
   </div>
 </section>
@@ -208,14 +210,14 @@
     <div class="grid">
       <div>
         <h2><span class="num">PATTERN 01</span>Morse code</h2>
-        <p>The LED spells out <strong>HELLO WORLD!</strong> in International Morse Code, then pauses and repeats.</p>
-        <div class="controls">
-          <div class="control"><b>Knob</b>Speed, from slow and readable (about 3 words per minute) to a fast flicker (about 30 WPM).</div>
-          <div class="control"><b>Button</b>Pauses the message, and resumes it from exactly where it stopped.</div>
-        </div>
-        <h3>How it works</h3>
-        <p>All of Morse code is built on one unit of time: a dot is 1 unit on, a dash is 3, the gap between letters is 3 units off and the gap between words is 7. The sketch turns the message into a list of on/off lengths, and the knob only changes how long one unit lasts. Turning it speeds the whole message up or slows it down while the proportions stay correct, the same way changing the tempo of a song works.</p>
-        <p>The timing uses <code>millis()</code> instead of <code>delay()</code>, so the Feather checks the button and knob constantly and reacts immediately, even in the middle of a letter.</p>
+        <ul class="pts">
+          <li>Spells <strong>HELLO WORLD!</strong> on repeat</li>
+          <li><b class="tag">Knob</b> speed, ~3 to 30 words per minute</li>
+          <li><b class="tag">Button</b> pause / resume from the same spot</li>
+          <li>Dot = 1 unit, dash = 3, letter gap = 3, word gap = 7</li>
+          <li>Knob changes the unit length, so proportions stay correct</li>
+          <li>Timed with <code>millis()</code>, so controls respond instantly</li>
+        </ul>
       </div>
       <div class="video vertical" data-video="morse"></div>
     </div>
@@ -232,19 +234,14 @@
     <div class="grid">
       <div>
         <h2><span class="num">PATTERN 02</span>Musical rhythms</h2>
-        <p>The LED plays three familiar rhythms like a tiny drum machine:</p>
-        <ul class="parts">
-          <li><strong>We Will Rock You</strong>: stomp, stomp, CLAP</li>
-          <li><strong>Son clave (3-2)</strong>: the Latin rhythm behind the “Bo Diddley beat”</li>
-          <li><strong>Shave and a haircut… two bits!</strong></li>
+        <ul class="pts">
+          <li>We Will Rock You · Son clave (3-2) · Shave and a Haircut</li>
+          <li><b class="tag">Knob</b> tempo, 60–200 BPM</li>
+          <li><b class="tag">Button</b> next rhythm</li>
+          <li>16-step grid, like a drum machine</li>
+          <li>Soft hits = dim, accents = full brightness (PWM)</li>
+          <li>LED lit for 60% of each step, so repeated hits stay separate</li>
         </ul>
-        <div class="controls">
-          <div class="control"><b>Knob</b>Tempo, from 60 to 200 BPM.</div>
-          <div class="control"><b>Button</b>Switches to the next rhythm.</div>
-        </div>
-        <h3>How it works</h3>
-        <p>Each rhythm is laid out on a grid of 16th notes, like a step sequencer. Every step is a rest, a soft hit or an accent. Soft hits light the LED dimly and accents light it at full brightness using PWM. Without that difference, “We Will Rock You” was just a row of identical blinks; with it, you can see the stomps and the clap.</p>
-        <p>The LED only stays lit for the first 60% of each step, so two hits in a row read as two separate flashes instead of one long one.</p>
       </div>
       <div class="video vertical" data-video="rhythms"></div>
     </div>
@@ -261,14 +258,14 @@
     <div class="grid">
       <div>
         <h2><span class="num">PATTERN 03</span>Heartbeat</h2>
-        <p>The LED pulses with a “lub-dub” double beat: a strong flash, then a softer one, each fading out like a heart monitor.</p>
-        <div class="controls">
-          <div class="control"><b>Knob</b>Resting heart rate, from 40 BPM (asleep) to 160 BPM (running).</div>
-          <div class="control"><b>Button</b>Startles the heart: each press adds 40 BPM, then it slowly calms back down.</div>
-        </div>
-        <h3>How it works</h3>
-        <p>Here the button works as a gesture, not a switch. Pressing it is like scaring someone: the heart rate jumps, then settles back to the knob's resting rate at about 10 BPM per second. Press it several times quickly and the heart races.</p>
-        <p>Each pulse fades along a curve that drops quickly and then trails off, which looks more organic than a straight fade. The heart rate only updates at the start of a beat, so turning the knob never cuts a pulse off halfway through.</p>
+        <ul class="pts">
+          <li>“Lub-dub” double pulse that fades out</li>
+          <li><b class="tag">Knob</b> resting heart rate, 40–160 BPM</li>
+          <li><b class="tag">Button</b> startle: +40 BPM per press</li>
+          <li>Calms back down at ~10 BPM per second</li>
+          <li>Curved fade looks more organic than a straight one</li>
+          <li>Rate changes only between beats, so pulses never cut off</li>
+        </ul>
       </div>
       <div class="video vertical" data-video="heartbeat"></div>
     </div>
@@ -282,57 +279,24 @@
 
 <section id="process">
   <div class="wrap">
-    <h2><span class="num">PROCESS</span>What went wrong, and what I learned</h2>
-    <p>Getting from code to a working circuit took a few rounds of debugging. These were the main steps:</p>
-
-    <div class="grid" style="margin-top:24px">
-      <div>
-        <div class="lesson">
-          <h3>Adapting to the ESP32</h3>
-          <p>The first version of the code was written for an Arduino Uno. The HUZZAH32 is different: it runs on <strong>3.3 V</strong>, so the knob is powered from <code>3V</code>, never 5 V; its analog readings go from <code>0–4095</code> instead of <code>0–1023</code>; and it uses different pin numbers. I updated all three sketches for pins <code>27</code>, <code>33</code> and <code>A2</code>.</p>
-        </div>
-        <div class="lesson">
-          <h3>A mirrored wiring diagram</h3>
-          <p>My first wiring diagram showed the Feather flipped compared with the real board, so wires ended up on the wrong pins and the circuit didn't work. Redrawing the diagram in the same orientation as the board on my desk (USB at the top) and rebuilding from it fixed this. Lesson: match wires to the pin labels printed on the board, not to a picture.</p>
-        </div>
-        <div class="lesson">
-          <h3>The knob's hidden metal tabs</h3>
-          <p>My potentiometer has two metal mounting tabs that are connected through its metal body. If both tabs go into breadboard rows that are in use, they join those rows together. I put the knob's three pins in neighboring rows and kept the tabs out of rows that carry signals.</p>
-        </div>
-      </div>
-      <div>
-        <div class="lesson">
-          <h3>Testing one part at a time</h3>
-          <p>I also hit a “Compilation error: exit status 1” in the Arduino IDE. That message is only the last line; the real error is printed above it. I set the board to <em>Adafruit ESP32 Feather</em>, started from fresh sketches, and used a small wiring-test sketch that checks the LED, knob and button separately in the Serial Monitor before running the patterns.</p>
-        </div>
-        <figure>
-          <img src="images/serial-monitor.jpg" alt="Arduino IDE Serial Monitor showing Paused, Resumed and Sending: HELLO WORLD!" loading="lazy">
-          <figcaption>The Serial Monitor confirming the Morse pattern's pause/resume button.</figcaption>
-        </figure>
-      </div>
+    <h2><span class="num">PROCESS</span>Problems &amp; fixes</h2>
+    <div class="grid" style="margin-top:12px">
+      <ul class="pts">
+        <li><strong>Uno → ESP32:</strong> 3.3 V power, readings 0–4095 (not 0–1023), new pins 27 / 33 / A2</li>
+        <li><strong>Mirrored diagram:</strong> wires on wrong pins; redrew it to match the real board</li>
+        <li><strong>Knob tabs:</strong> metal tabs join rows; kept them out of used rows</li>
+        <li><strong>“exit status 1”:</strong> selected the right board, started fresh sketches</li>
+        <li><strong>Testing:</strong> wiring-test sketch checks LED, knob and button one at a time</li>
+      </ul>
+      <figure>
+        <img src="images/serial-monitor.jpg" alt="Arduino IDE Serial Monitor showing Paused, Resumed and Sending: HELLO WORLD!" loading="lazy">
+      </figure>
     </div>
     <details class="code" data-src="code/Wiring_Test/Wiring_Test.ino">
       <summary>Wiring_Test.ino</summary>
       <div class="code-links"></div>
       <pre><code>Loading…</code></pre>
     </details>
-  </div>
-</section>
-
-<section id="reflection">
-  <div class="wrap">
-    <div class="grid">
-      <div>
-        <h2><span class="num">REFLECTION</span>The interface shapes the instrument</h2>
-        <p>Making these patterns showed me how much a single light can communicate when the timing is right. Morse code carries meaning, the drum patterns carry a groove, and the heartbeat carries emotion, all with the same LED.</p>
-        <p>The controls mattered as much as the patterns. A knob suits continuous change like speed and tempo. A button suits moments: a pause, a switch, a sudden startle. In the heartbeat, the button stopped being a switch and became a gesture. That is the controllerism idea at a very small scale: the interface decides how expressive the instrument feels.</p>
-        <p>Next, I would add a small speaker so each rhythm also makes sound, or use several LEDs as a row of lights for a sequencer.</p>
-      </div>
-      <figure>
-        <img src="images/heartbeat-lit.jpg" alt="The breadboard with the LED glowing during the heartbeat pattern" loading="lazy">
-        <figcaption>The heartbeat pattern mid-pulse.</figcaption>
-      </figure>
-    </div>
   </div>
 </section>
 
