@@ -470,7 +470,7 @@ const wall = (function(){
     float n0=noise(px*.01)*.6+noise(px*.045)*.12;
     float nx=noise((px+vec2(e,0.))*.01)*.6+noise((px+vec2(e,0.))*.045)*.12;
     float ny=noise((px+vec2(0.,e))*.01)*.6+noise((px+vec2(0.,e))*.045)*.12;
-    g+=vec2(nx-n0,ny-n0)*7./K*(1.-water);
+    g+=vec2(nx-n0,ny-n0)*3.5/K*(1.-water);
     float ph=px.x*.07+px.y*.02+noise(px*.01)*3.-T*1.4;
     g+=water*vec2(cos(ph),cos(ph)*.28)*.035/K;
 
@@ -498,25 +498,18 @@ const wall = (function(){
       vec2 p=q+vec2(l2.x/AR,l2.y)*t;
       float hp=sceneH(p)+troutH(p);
       float rise=(hp-hT)*K-t*R.y*tanE;
-      sh=min(sh,1.-smoothstep(0.,R.y*.03,rise)*.62);
+      sh=min(sh,1.-smoothstep(0.,R.y*.03,rise)*.4);
     }
     /* ambient occlusion from the surrounding relief */
     float r=.016;
     float avg=(sceneH(q+vec2(r/AR,0.))+sceneH(q-vec2(r/AR,0.))+sceneH(q+vec2(0.,r))+sceneH(q-vec2(0.,r)))*.25;
-    float ao=clamp(1.-(avg-h0)*.55,.78,1.);
+    float ao=clamp(1.-(avg-h0)*.4,.85,1.);
 
     vec3 col=vec3(.91)*(1.+.75*(dif*sh-ld.z))*ao;
     vec3 hv=normalize(ld+vec3(0.,0.,1.));
-    col=mix(col,col*vec3(.93,.955,.975),water*.8)+pow(max(dot(n,hv),0.),50.)*water*.2*sh;
+    float wet=water*(1.-tr.w);   /* the trout are plaster too, sitting above the water */
+    col=mix(col,col*vec3(.93,.955,.975),wet*.8)+pow(max(dot(n,hv),0.),50.)*wet*.2*sh;
 
-    if(tr.w>.01){
-      vec3 gold=vec3(.88,.66,.24), band=vec3(.86,.34,.14);
-      vec3 base=mix(gold,band,min(1.,tc.x*1.15));
-      base*=.94+.1*noise(q*R*.6);
-      vec3 gc=base*(.34+1.0*max(dif,0.)*sh)+pow(max(dot(n,hv),0.),30.)*vec3(1.,.9,.65)*.75*sh;
-      gc=mix(gc,vec3(.05,.04,.03),tc.y);
-      col=mix(col,gc,tr.w);
-    }
     col+=(hash(v*R+fract(T))-.5)*.014;
     col*=.93+.07*smoothstep(1.25,.35,length((v-.5)*vec2(1.,.8)));
     gl_FragColor=vec4(col,1.);
@@ -554,7 +547,7 @@ const wall = (function(){
     gl.uniform4f(uSC,scene.gmax,scene.min,scene.range,scene.w);
     gl.uniform2f(uR,W,Hh);
     /* strongest scene slope ≈ 65°, whatever the window size */
-    gl.uniform1f(uK, 2.6/(scene.gmax*scene.w/W*1.15));
+    gl.uniform1f(uK, 1.5/(scene.gmax*scene.w/W*1.15));
   }
   let rt, lastW=innerWidth;
   addEventListener("resize",()=>{ if(Math.abs(innerWidth-lastW)<2 && innerWidth<760) return;   /* ignore mobile URL-bar jiggle */
