@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Touch Bloom</title>
+<meta name="description" content="A multi-channel controller: two touch pads, an ultrasonic distance sensor and a light sensor on an ESP32 Feather steer a generative flower in Processing over serial.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* The YouTube link and the GitHub link are set in the script at the bottom of this file. */
+  :root {
+    --bg: #0f1012;
+    --panel: #17191c;
+    --panel-2: #1f2226;
+    --line: #2b2f35;
+    --text: #e9e7e2;
+    --muted: #9a9890;
+    --led: #ffd34d;
+    --led-glow: rgba(255, 211, 77, .45);
+    --accent: #ff7a1a;
+    --code-bg: #0b0c0e;
+    --max: 980px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6f4ef; --panel: #ffffff; --panel-2: #f0ede6; --line: #e0dbd0;
+      --text: #1b1b1d; --muted: #6a675f; --led: #e0a800; --led-glow: rgba(224,168,0,.35);
+      --accent: #d9590b; --code-bg: #15171a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.65 "Space Grotesk", system-ui, sans-serif;
+  }
+  a { color: var(--led); text-underline-offset: 3px; }
+  img { max-width: 100%; display: block; border-radius: 10px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- header ---------- */
+  header { padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+  .eyebrow { font: 600 13px/1 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font-size: clamp(42px, 8vw, 84px); line-height: .95; margin: 18px 0 18px; letter-spacing: -.02em; }
+  h1 .dot {
+    display: inline-block; width: .42em; height: .42em; border-radius: 50%;
+    background: var(--led); box-shadow: 0 0 24px 6px var(--led-glow);
+    vertical-align: .12em; margin-left: .12em; transition: opacity .05s;
+  }
+  h1 .dot.off { opacity: .12; box-shadow: none; }
+  .lede { font-size: 20px; max-width: 640px; color: var(--text); margin: 0 0 26px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none;
+    font: 500 15px/1 "Space Grotesk", sans-serif;
+  }
+  .btn.primary { background: var(--led); color: #111; border-color: transparent; }
+  .btn:hover { border-color: var(--led); }
+  .morse-readout { margin-top: 18px; font: 13px/1.4 "JetBrains Mono", monospace; color: var(--muted); }
+
+  /* ---------- nav ---------- */
+  nav.toc { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav.toc .wrap { display: flex; gap: 18px; overflow-x: auto; padding-top: 12px; padding-bottom: 12px; white-space: nowrap; }
+  nav.toc a { color: var(--muted); text-decoration: none; font: 500 14px/1 "JetBrains Mono", monospace; }
+  nav.toc a:hover { color: var(--text); }
+
+  /* ---------- sections ---------- */
+  section { padding: 64px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 44px; }
+  h2 { font-size: clamp(28px, 4.5vw, 40px); line-height: 1.1; margin: 0 0 8px; letter-spacing: -.01em; }
+  h2 .num { font: 600 14px/1 "JetBrains Mono", monospace; color: var(--led); display: block; margin-bottom: 12px; letter-spacing: .06em; }
+  h3 { font-size: 19px; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; gap: 28px; grid-template-columns: 1fr 1fr; align-items: start; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 10px 0 0; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.2 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  td code, p code, li code { font: 14px "JetBrains Mono", monospace; background: var(--panel-2); padding: 1px 6px; border-radius: 5px; }
+
+  ul.pts { margin: 12px 0 16px; padding-left: 20px; }
+  ul.pts li { margin-bottom: 6px; }
+  ul.pts li::marker { color: var(--led); }
+  .tag { font: 600 12px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--led); margin-right: 6px; }
+  ul.parts { padding-left: 18px; margin: 0; }
+  ul.parts li { margin-bottom: 4px; }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
+  .control { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .control b { display: block; font: 600 12px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--led); margin-bottom: 8px; }
+  @media (max-width: 520px) { .controls { grid-template-columns: 1fr; } }
+
+  /* video */
+  .video { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .video.vertical { aspect-ratio: 9 / 16; width: 100%; max-width: 380px; margin: 0 auto; }
+  .video.horizontal { aspect-ratio: 16 / 9; width: 100%; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video .placeholder {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+    color: var(--muted); font: 14px/1.5 "JetBrains Mono", monospace;
+  }
+
+  details.code { margin-top: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  details.code summary { cursor: pointer; padding: 12px 16px; font: 600 14px/1.2 "JetBrains Mono", monospace; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  details.code summary::-webkit-details-marker { display: none; }
+  details.code summary::after { content: "+"; color: var(--led); }
+  details.code[open] summary::after { content: "–"; }
+  details.code pre {
+    margin: 0; padding: 16px; background: var(--code-bg); color: #e6e6e6; overflow-x: auto;
+    font: 13px/1.55 "JetBrains Mono", monospace; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; max-height: 520px;
+  }
+  .code-links { display: flex; gap: 14px; padding: 0 16px 12px; font-size: 14px; }
+
+  .lesson { border-left: 3px solid var(--led); padding: 2px 0 2px 16px; margin: 0 0 22px; }
+  .lesson h3 { margin-top: 0; }
+
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
+
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* photo placeholders: swap each one for an <img> when the photo exists */
+  .ph { display: grid; place-items: center; text-align: center; padding: 24px; min-height: 240px;
+        background: var(--panel); border: 1px dashed var(--line); border-radius: 10px;
+        color: var(--muted); font: 14px/1.5 "JetBrains Mono", monospace; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Creative Technology · Multi-channel controller</div>
+    <h1>Touch Bloom<span class="dot" aria-hidden="true"></span></h1>
+    <p class="lede">Touch, distance and light steer a flower of light in Processing, through an ESP32. Work in progress: the light channel is running.</p>
+    <div class="actions">
+      <a class="btn primary" id="repo-link" href="#" target="_blank" rel="noopener">View code on GitHub</a>
+      <a class="btn" href="#video">Watch it run</a>
+      <a class="btn" href="#build">How it's built</a>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#idea">Idea</a>
+    <a href="#build">Build</a>
+    <a href="#serial">Serial</a>
+    <a href="#video">Video</a>
+    <a href="#process">Process</a>
+  </div>
+</nav>
+
+<main>
+
+<section id="idea">
+  <div class="wrap">
+    <h2><span class="num">THE IDEA</span>Four values, one picture</h2>
+    <ul class="pts">
+      <li>The ESP32 reads four sensors and sends all four values to the computer in one line of text</li>
+      <li>A Processing sketch splits the line and gives each value its own job</li>
+      <li>No knobs or buttons: the sensors are bare touch pads, an ultrasonic distance sensor and a light sensor</li>
+    </ul>
+    <table>
+      <tr><th>Channel</th><th>Sensor</th><th>What it changes</th></tr>
+      <tr><td>1</td><td>Touch pad</td><td>number of petals (3 to 24)</td></tr>
+      <tr><td>2</td><td>Touch pad</td><td>colour</td></tr>
+      <tr><td>3</td><td>Ultrasonic distance sensor</td><td>size of the bloom and length of the trails</td></tr>
+      <tr><td>4</td><td>Photoresistor (light)</td><td>spin speed and twist</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="build">
+  <div class="wrap">
+    <h2><span class="num">THE BUILD</span>Hardware &amp; wiring</h2>
+    <div class="grid">
+      <figure>
+        <img src="images/build.jpg" alt="The breadboard with the ESP32 Feather, jumper wires, the photoresistor and the ultrasonic distance sensor" loading="lazy">
+        <figcaption>Everything wired up: touch pad wires, ultrasonic sensor and photoresistor.</figcaption>
+      </figure>
+      <div>
+        <h3 style="margin-top:0">Parts</h3>
+        <ul class="pts">
+          <li>Adafruit HUZZAH32 ESP32 Feather</li>
+          <li>Half-size breadboard, jumper wires</li>
+          <li>2 touch pads (jumper wires taped to foil)</li>
+          <li>RCWL-1601 3V ultrasonic distance sensor</li>
+          <li>Photoresistor (CdS photocell) + 10 kΩ resistor</li>
+        </ul>
+        <h3>Connections</h3>
+        <table>
+          <tr><th>Part</th><th>Feather pin</th></tr>
+          <tr><td>Touch pad 1</td><td><code>32</code></td></tr>
+          <tr><td>Touch pad 2</td><td><code>33</code></td></tr>
+          <tr><td>Ultrasonic Trig</td><td><code>27</code></td></tr>
+          <tr><td>Ultrasonic Echo</td><td><code>14</code></td></tr>
+          <tr><td>Power rails</td><td><code>3V</code> to +, <code>GND</code> to –</td></tr>
+          <tr><td>Photoresistor</td><td>+ rail to <code>A2</code></td></tr>
+          <tr><td>10 kΩ resistor</td><td><code>A2</code> to – rail</td></tr>
+        </table>
+      </div>
+    </div>
+    <figure style="margin-top:32px">
+      <img src="images/wiring-diagram.png" alt="Breadboard wiring diagram: touch pad wires on Feather pins 32 and 33, an ultrasonic sensor on pins 27 and 14, and a photoresistor with a 10k resistor on pin A2" loading="lazy">
+    </figure>
+    <div class="grid" style="margin-top:32px">
+      <figure>
+        <img src="images/process-1.jpg" alt="The ESP32 Feather alone on the breadboard with one wire to the power rail" loading="lazy">
+        <figcaption>Starting point: the Feather on the breadboard, 3V wired to the power rail.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/process-2.jpg" alt="Close-up of the photoresistor and 10k resistor on the breadboard" loading="lazy">
+        <figcaption>The light sensor: photoresistor and 10k resistor forming a voltage divider into pin A2.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="serial">
+  <div class="wrap">
+    <h2><span class="num">THE LINK</span>Serial communication</h2>
+    <ul class="pts">
+      <li>The ESP32 sends about 25 lines a second at 115200 baud, for example <code>0,1000,412,87</code></li>
+      <li>All four values are scaled to 0–1000 on the board, so Processing treats every channel the same way</li>
+      <li>Touch: the board measures each pad's untouched level at start-up, so the pads work with any wire or foil size</li>
+      <li>Distance: the sensor sends a ping and times the echo; 5 cm to 50 cm becomes 0 to 1000</li>
+      <li>Light: the board learns the brightest and darkest readings as it runs, so covering the sensor always sweeps 0 to 1000 in any room</li>
+      <li>Processing waits for the end of each line, splits it at the commas and eases toward the new values so the picture moves smoothly</li>
+    </ul>
+    <details class="code" data-src="code/MultiChannel_Controller/MultiChannel_Controller.ino">
+      <summary>MultiChannel_Controller.ino (ESP32)</summary>
+      <div class="code-links"></div>
+      <pre><code>Loading…</code></pre>
+    </details>
+    <details class="code" data-src="code/TouchBloom/TouchBloom.pde">
+      <summary>TouchBloom.pde (Processing)</summary>
+      <div class="code-links"></div>
+      <pre><code>Loading…</code></pre>
+    </details>
+  </div>
+</section>
+
+<section id="video">
+  <div class="wrap">
+    <h2><span class="num">THE RESULT</span>Video</h2>
+    <div class="video" data-video="final" style="margin-top:20px"></div>
+  </div>
+</section>
+
+<section id="process">
+  <div class="wrap">
+    <h2><span class="num">PROCESS</span>Problems &amp; fixes</h2>
+    <p><strong>Where it stands:</strong> the light sensor channel works end to end. The touch pads and the ultrasonic sensor are wired and coded but not working yet, so this is a build in progress.</p>
+    <ul class="pts">
+      <li><strong>From buttons to sensors:</strong> started from the class demo that sent four button states as one comma-separated line, and replaced the on/off values with sensor ranges</li>
+      <li><strong>Choosing sensors:</strong> planned a microphone first, but its header pins were not soldered, so the photoresistor took its place</li>
+      <li><strong>Diagram vs. real board:</strong> the first wiring diagram assumed bare pins in the breadboard; my Feather has sockets on top, so the diagram was redrawn to wire by socket label</li>
+      <li><strong>Upload failed:</strong> “Failed to connect to ESP32 … serial TX path seems to be down”. Pulling the 3V wire during upload let the sketch load</li>
+      <li><strong>Restart loop:</strong> with the ultrasonic sensor powered, the Serial Monitor showed the boot text over and over. Adding the sensors back one at a time showed the photoresistor was fine and the ultrasonic sensor's connection was the trigger</li>
+      <li><strong>Likely cause, still to confirm:</strong> the four wires on the Feather's short side may sit one socket off, which would put the sensor's Trig wire on pin 12 (a pin that affects start-up) and the pad wires on pins the code does not read</li>
+      <li><strong>Next:</strong> re-seat those four wires by label (14, 32, 33, 27), retest all four channels, then record the final video</li>
+    </ul>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Built with an Adafruit HUZZAH32 ESP32 Feather, the Arduino IDE and Processing · <a id="repo-link-2" href="#" target="_blank" rel="noopener">Source code on GitHub</a>
+  </div>
+</footer>
+
+<script>
+/* ==================================================================
+   1) PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES.
+      Leave it empty to show a placeholder.
+      Set vertical: true for a video filmed upright.
+   ================================================================== */
+const VIDEOS = {
+  final: { url: "", vertical: false },
+};
+
+/* ==================================================================
+   2) WHERE THIS PROJECT LIVES ON GITHUB.
+   ================================================================== */
+const REPO_URL = "https://github.com/TWangD/WEBSite";
+const BRANCH = "main";
+const FOLDER = "W12/hw";
+
+/* ---------- nothing below needs editing ---------- */
+(function () {
+  const FOLDER_URL = `${REPO_URL}/tree/${BRANCH}/${FOLDER}`;
+  document.querySelectorAll("#repo-link, #repo-link-2").forEach(a => { a.href = FOLDER_URL; });
+
+  function youtubeId(url) {
+    if (!url) return null;
+    const m = url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  document.querySelectorAll("[data-video]").forEach(box => {
+    const v = VIDEOS[box.dataset.video] || {};
+    box.classList.add(v.vertical === false ? "horizontal" : "vertical");
+    const id = youtubeId(v.url);
+    if (id) {
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
+      f.title = "Project video";
+      f.loading = "lazy";
+      f.allow = "accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen";
+      f.allowFullscreen = true;
+      box.appendChild(f);
+    } else {
+      box.innerHTML = '<div class="placeholder">Video coming soon</div>';
+    }
+  });
+
+  document.querySelectorAll("details.code").forEach(d => {
+    const src = d.dataset.src;
+    const links = d.querySelector(".code-links");
+    const gh = `${REPO_URL}/blob/${BRANCH}/${FOLDER}/${src}`;
+    links.innerHTML = `<a href="${gh}" target="_blank" rel="noopener">View on GitHub</a><a href="${src}" download>Download</a>`;
+    let loaded = false;
+    d.addEventListener("toggle", () => {
+      if (!d.open || loaded) return;
+      loaded = true;
+      const pre = d.querySelector("code");
+      fetch(src).then(r => { if (!r.ok) throw 0; return r.text(); })
+        .then(t => { pre.textContent = t; })
+        .catch(() => { pre.textContent = "Open the file on GitHub using the link above."; });
+    });
+  });
+})();
+</script>
+</body>
+</html>
