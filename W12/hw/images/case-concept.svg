@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="960" height="600" fill="#f6f4ef"/>
+  <text x="480" y="38" text-anchor="middle" font-size="20" font-weight="600" fill="#222">W12 controller: case concept</text>
+
+  <!-- shadow -->
+  <ellipse cx="500" cy="478" rx="360" ry="16" fill="#000" opacity="0.08"/>
+
+  <!-- box: right side, top, front -->
+  <polygon points="730,330 820,180 820,320 730,470" fill="#b9b2a3" stroke="#3a372f" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="170,330 730,330 820,180 260,180" fill="#ece7db" stroke="#3a372f" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="170" y="330" width="560" height="140" fill="#d6d0c2" stroke="#3a372f" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- USB cable out the back/side -->
+  <path d="M 800 285 C 850 285, 850 330, 900 322" fill="none" stroke="#333" stroke-width="6" stroke-linecap="round"/>
+  <rect x="790" y="277" width="16" height="16" rx="3" fill="#555"/>
+
+  <!-- touch pads (on the lid) -->
+  <ellipse cx="310" cy="258" rx="30" ry="14" fill="#8e2f1f"/><ellipse cx="310" cy="252" rx="30" ry="14" fill="#d2452f" stroke="#7a2415" stroke-width="2"/>
+  <text x="310" y="257" text-anchor="middle" font-size="13" fill="#fff">1</text>
+  <ellipse cx="690" cy="258" rx="30" ry="14" fill="#8e2f1f"/><ellipse cx="690" cy="252" rx="30" ry="14" fill="#d2452f" stroke="#7a2415" stroke-width="2"/>
+  <text x="690" y="257" text-anchor="middle" font-size="13" fill="#fff">2</text>
+
+  <!-- servo dial (on the lid) -->
+  <ellipse cx="500" cy="245" rx="74" ry="34" fill="#fff" stroke="#3a372f" stroke-width="2"/>
+  <g stroke="#888" stroke-width="2">
+    <line x1="432" y1="245" x2="444" y2="245"/>
+    <line x1="452" y1="223" x2="461" y2="227"/>
+    <line x1="500" y1="214" x2="500" y2="220"/>
+    <line x1="548" y1="223" x2="539" y2="227"/>
+    <line x1="568" y1="245" x2="556" y2="245"/>
+  </g>
+  <line x1="500" y1="248" x2="544" y2="226" stroke="#d2452f" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="500" cy="248" rx="9" ry="5" fill="#3a372f"/>
+
+  <!-- LED (on the lid, near the front edge) -->
+  <ellipse cx="500" cy="308" rx="20" ry="9" fill="#ffd84a" opacity="0.35"/>
+  <ellipse cx="500" cy="308" rx="9" ry="5" fill="#ffb300" stroke="#8a5d00" stroke-width="1.5"/>
+
+  <!-- ultrasonic eyes (front) -->
+  <circle cx="410" cy="400" r="27" fill="#8f8a7e" stroke="#3a372f" stroke-width="2"/>
+  <circle cx="410" cy="400" r="17" fill="#55524a"/>
+  <circle cx="490" cy="400" r="27" fill="#8f8a7e" stroke="#3a372f" stroke-width="2"/>
+  <circle cx="490" cy="400" r="17" fill="#55524a"/>
+
+  <!-- light sensor window (front) -->
+  <circle cx="620" cy="400" r="11" fill="#fff" stroke="#3a372f" stroke-width="2"/>
+  <circle cx="620" cy="400" r="5" fill="#d98a2b"/>
+
+  <!-- labels -->
+  <g stroke="#555" stroke-width="1.2" fill="none">
+    <line x1="296" y1="234" x2="200" y2="140"/>
+    <line x1="704" y1="234" x2="770" y2="140"/>
+    <line x1="500" y1="211" x2="500" y2="98"/>
+    <line x1="490" y1="309" x2="150" y2="300"/>
+    <line x1="450" y1="429" x2="450" y2="508"/>
+    <line x1="624" y1="412" x2="680" y2="508"/>
+    <line x1="880" y1="330" x2="880" y2="352"/>
+  </g>
+  <g font-size="14" fill="#222">
+    <text x="40" y="112" font-weight="600">Button 1</text>
+    <text x="40" y="130" fill="#555">pokes up through the lid</text>
+
+    <text x="920" y="112" text-anchor="end" font-weight="600">Button 2 (optional)</text>
+    <text x="920" y="130" text-anchor="end" fill="#555">pokes up through the lid</text>
+
+    <text x="500" y="70" text-anchor="middle" font-weight="600">Servo needle</text>
+    <text x="500" y="88" text-anchor="middle" fill="#555">swings as your hand gets closer</text>
+
+    <text x="20" y="296" font-weight="600">LED</text>
+    <text x="20" y="314" fill="#555">lights while a</text>
+    <text x="20" y="332" fill="#555">button is held</text>
+
+    <text x="450" y="528" text-anchor="middle" font-weight="600">Ultrasonic sensor</text>
+    <text x="450" y="546" text-anchor="middle" fill="#555">two open holes, facing you</text>
+
+    <text x="700" y="528" text-anchor="middle" font-weight="600">Light sensor</text>
+    <text x="700" y="546" text-anchor="middle" fill="#555">small hole or window</text>
+
+    <text x="836" y="370" font-weight="600">USB cable</text>
+    <text x="836" y="388" fill="#555">out the back,</text>
+    <text x="836" y="406" fill="#555">power + data</text>
+  </g>
+  <text x="480" y="584" text-anchor="middle" font-size="13" fill="#666">Inside: the Feather on its breadboard and the servo body, mounted under the lid.</text>
+</svg>
