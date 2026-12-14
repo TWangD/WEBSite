@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Air Synth</title>
-<meta name="description" content="A one-voice synthesizer played in the air: four sensors on an ESP32 Feather send serial data to a Processing sketch that makes the sound and the picture.">
+<title>Touch Bloom</title>
+<meta name="description" content="A multi-channel controller: two touch pads, an ultrasonic distance sensor and a light sensor on an ESP32 Feather steer a generative flower in Processing over serial.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -134,13 +134,13 @@
 
 <header>
   <div class="wrap">
-    <div class="eyebrow">Creative Technology · Sensors to sound</div>
-    <h1>Air Synth<span class="dot" aria-hidden="true"></span></h1>
-    <p class="lede">A one-voice synthesizer you play with a hand in the air. Four sensors on an ESP32 send their readings to Processing, which makes the sound and the picture. Work in progress: designed and coded, build under way.</p>
+    <div class="eyebrow">Creative Technology · Multi-channel controller</div>
+    <h1>Touch Bloom<span class="dot" aria-hidden="true"></span></h1>
+    <p class="lede">Touch, distance and light steer a flower of light in Processing, through an ESP32. Work in progress: the light channel is running.</p>
     <div class="actions">
       <a class="btn primary" id="repo-link" href="#" target="_blank" rel="noopener">View code on GitHub</a>
-      <a class="btn" href="#build">How it's wired</a>
-      <a class="btn" href="#case">The case</a>
+      <a class="btn" href="#video">Watch it run</a>
+      <a class="btn" href="#build">How it's built</a>
     </div>
   </div>
 </header>
@@ -148,10 +148,8 @@
 <nav class="toc" aria-label="Sections">
   <div class="wrap">
     <a href="#idea">Idea</a>
-    <a href="#design">Design choices</a>
     <a href="#build">Build</a>
-    <a href="#serial">Serial &amp; sound</a>
-    <a href="#case">Case</a>
+    <a href="#serial">Serial</a>
     <a href="#video">Video</a>
     <a href="#process">Process</a>
   </div>
@@ -161,37 +159,19 @@
 
 <section id="idea">
   <div class="wrap">
-    <h2><span class="num">THE IDEA</span>Four sensors, one voice</h2>
+    <h2><span class="num">THE IDEA</span>Four values, one picture</h2>
     <ul class="pts">
-      <li>The ESP32 reads four sensors and sends five numbers to the computer in one line of text</li>
-      <li>A Processing sketch turns those numbers into a synthesizer voice with the Sound library</li>
-      <li>The same numbers draw the picture, so what you see is what you hear</li>
-      <li>A servo needle and an LED on the instrument show the note without looking at the screen</li>
+      <li>The ESP32 reads four sensors and sends all four values to the computer in one line of text</li>
+      <li>A Processing sketch splits the line and gives each value its own job</li>
+      <li>No knobs or buttons: the sensors are bare touch pads, an ultrasonic distance sensor and a light sensor</li>
     </ul>
     <table>
-      <tr><th>Sensor</th><th>What you do</th><th>What it changes</th></tr>
-      <tr><td>Ultrasonic distance sensor</td><td>raise or lower a hand above it</td><td>which note plays (11 notes of an A minor pentatonic scale), and whether a note sounds at all</td></tr>
-      <tr><td>Photoresistor (light)</td><td>shade it or let light in</td><td>the filter: dark is muffled, bright is buzzy</td></tr>
-      <tr><td>Knob (potentiometer)</td><td>turn it</td><td>vibrato: how much and how fast the note wavers</td></tr>
-      <tr><td>Push button</td><td>hold it</td><td>jumps the note one octave up</td></tr>
+      <tr><th>Channel</th><th>Sensor</th><th>What it changes</th></tr>
+      <tr><td>1</td><td>Touch pad</td><td>number of petals (3 to 24)</td></tr>
+      <tr><td>2</td><td>Touch pad</td><td>colour</td></tr>
+      <tr><td>3</td><td>Ultrasonic distance sensor</td><td>size of the bloom and length of the trails</td></tr>
+      <tr><td>4</td><td>Photoresistor (light)</td><td>spin speed and twist</td></tr>
     </table>
-  </div>
-</section>
-
-<section id="design">
-  <div class="wrap">
-    <h2><span class="num">DESIGN CHOICES</span>Who it is for and why it is laid out this way</h2>
-    <div class="controls">
-      <div class="control"><b>Personal or general</b>General. Nothing needs tuning for one person: the light sensor learns the room by itself and the notes are snapped to a scale, so any hand height sounds right.</div>
-      <div class="control"><b>Solo or shared</b>One player, two hands. One hand plays pitch in the air, the other rests on the knob and the button.</div>
-      <div class="control"><b>Genre</b>No fixed genre. The pentatonic scale and the slow fade suit ambient, drone-like playing, and it cannot hit a wrong note.</div>
-      <div class="control"><b>Choosing parameters</b>The biggest gesture controls the most important thing: the whole arm sets pitch. Small finger movements handle tone, vibrato and octave.</div>
-    </div>
-    <ul class="pts">
-      <li><strong>Ergonomics:</strong> the distance sensor sits on the left with clear air above it, and the knob and button sit together on the right under the other hand</li>
-      <li><strong>Light sensor at the back:</strong> it stays out of the shadow of the pitch hand, so pitch and tone do not interfere</li>
-      <li><strong>Feedback on the instrument:</strong> the needle points at the current note and the LED lights while a note sounds</li>
-    </ul>
   </div>
 </section>
 
@@ -199,84 +179,69 @@
   <div class="wrap">
     <h2><span class="num">THE BUILD</span>Hardware &amp; wiring</h2>
     <div class="grid">
+      <figure>
+        <img src="images/build.jpg" alt="The breadboard with the ESP32 Feather, jumper wires, the photoresistor and the ultrasonic distance sensor" loading="lazy">
+        <figcaption>Everything wired up: touch pad wires, ultrasonic sensor and photoresistor.</figcaption>
+      </figure>
       <div>
         <h3 style="margin-top:0">Parts</h3>
         <ul class="pts">
           <li>Adafruit HUZZAH32 ESP32 Feather</li>
-          <li>Full-size breadboard, jumper wires</li>
+          <li>Half-size breadboard, jumper wires</li>
+          <li>2 touch pads (jumper wires taped to foil)</li>
           <li>RCWL-1601 3V ultrasonic distance sensor</li>
           <li>Photoresistor (CdS photocell) + 10 kΩ resistor</li>
-          <li>10 kΩ potentiometer (knob)</li>
-          <li>Push button</li>
-          <li>Servo (pitch needle)</li>
-          <li>LED + 220 Ω resistor (note light)</li>
         </ul>
-      </div>
-      <div>
-        <h3 style="margin-top:0">Connections</h3>
+        <h3>Connections</h3>
         <table>
-          <tr><th>Part</th><th>Feather socket</th></tr>
-          <tr><td>Power rails</td><td><code>3V</code> to +, <code>GND</code> to –</td></tr>
+          <tr><th>Part</th><th>Feather pin</th></tr>
+          <tr><td>Touch pad 1</td><td><code>32</code></td></tr>
+          <tr><td>Touch pad 2</td><td><code>33</code></td></tr>
           <tr><td>Ultrasonic Trig</td><td><code>27</code></td></tr>
           <tr><td>Ultrasonic Echo</td><td><code>14</code></td></tr>
-          <tr><td>Photoresistor</td><td>+ rail to <code>A2</code>, 10 kΩ from <code>A2</code> to – rail</td></tr>
-          <tr><td>Knob middle leg</td><td><code>A3</code> (outer legs to + and –)</td></tr>
-          <tr><td>Push button</td><td><code>32</code> (other side to –)</td></tr>
-          <tr><td>Note LED</td><td><code>21</code>, then 220 Ω to –</td></tr>
-          <tr><td>Servo signal</td><td><code>33</code> (red to <code>USB</code>, brown to –)</td></tr>
+          <tr><td>Power rails</td><td><code>3V</code> to +, <code>GND</code> to –</td></tr>
+          <tr><td>Photoresistor</td><td>+ rail to <code>A2</code></td></tr>
+          <tr><td>10 kΩ resistor</td><td><code>A2</code> to – rail</td></tr>
         </table>
       </div>
     </div>
     <figure style="margin-top:32px">
-      <img src="images/wiring-diagram.png" alt="Breadboard wiring diagram for the Air Synth: ultrasonic sensor on sockets 27 and 14, photoresistor on A2, knob on A3, push button on 32, LED on 21 and servo on 33" loading="lazy">
-      <figcaption>Wiring plan. Wires go by the label printed beside each socket on the Feather.</figcaption>
+      <img src="images/wiring-diagram.png" alt="Breadboard wiring diagram: touch pad wires on Feather pins 32 and 33, an ultrasonic sensor on pins 27 and 14, and a photoresistor with a 10k resistor on pin A2" loading="lazy">
     </figure>
-    <div class="ph" style="margin-top:32px">Build photos coming soon</div>
+    <div class="grid" style="margin-top:32px">
+      <figure>
+        <img src="images/process-1.jpg" alt="The ESP32 Feather alone on the breadboard with one wire to the power rail" loading="lazy">
+        <figcaption>Starting point: the Feather on the breadboard, 3V wired to the power rail.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/process-2.jpg" alt="Close-up of the photoresistor and 10k resistor on the breadboard" loading="lazy">
+        <figcaption>The light sensor: photoresistor and 10k resistor forming a voltage divider into pin A2.</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
 <section id="serial">
   <div class="wrap">
-    <h2><span class="num">THE LINK</span>Serial communication &amp; sound</h2>
+    <h2><span class="num">THE LINK</span>Serial communication</h2>
     <ul class="pts">
-      <li>The ESP32 sends one line at 115200 baud, many times a second: <code>pitch,bright,wobble,gate,octave</code>, for example <code>412,800,0,1000,0</code></li>
-      <li>Every value is scaled to 0–1000 on the board, so Processing treats each channel the same way</li>
-      <li>Distance: the sensor sends a ping and times the echo. 5 cm to 45 cm becomes the pitch value, and <code>gate</code> says whether a hand is there at all</li>
-      <li>Light: the board learns the brightest and darkest readings as it runs, so it works in any room</li>
-      <li>Processing waits for the end of each line, splits it at the commas and eases toward the new values</li>
-      <li>Sound: a sawtooth oscillator plus a soft sine one octave below, through a low-pass filter. Pitch picks the note, light sets the filter, the knob adds vibrato, and notes fade in quickly and out slowly</li>
-      <li>Picture: an orb climbs a ladder of the 11 notes. Its size is loudness, its colour and glow follow the filter, and its outline wavers with the vibrato</li>
-      <li>Without a board plugged in, the sketch runs in a demo mode played with the mouse and keys</li>
+      <li>The ESP32 sends about 25 lines a second at 115200 baud, for example <code>0,1000,412,87</code></li>
+      <li>All four values are scaled to 0–1000 on the board, so Processing treats every channel the same way</li>
+      <li>Touch: the board measures each pad's untouched level at start-up, so the pads work with any wire or foil size</li>
+      <li>Distance: the sensor sends a ping and times the echo; 5 cm to 50 cm becomes 0 to 1000</li>
+      <li>Light: the board learns the brightest and darkest readings as it runs, so covering the sensor always sweeps 0 to 1000 in any room</li>
+      <li>Processing waits for the end of each line, splits it at the commas and eases toward the new values so the picture moves smoothly</li>
     </ul>
-    <details class="code" data-src="code/AirSynth_Controller/AirSynth_Controller.ino">
-      <summary>AirSynth_Controller.ino (ESP32)</summary>
+    <details class="code" data-src="code/MultiChannel_Controller/MultiChannel_Controller.ino">
+      <summary>MultiChannel_Controller.ino (ESP32)</summary>
       <div class="code-links"></div>
       <pre><code>Loading…</code></pre>
     </details>
-    <details class="code" data-src="code/AirSynth/AirSynth.pde">
-      <summary>AirSynth.pde (Processing)</summary>
+    <details class="code" data-src="code/TouchBloom/TouchBloom.pde">
+      <summary>TouchBloom.pde (Processing)</summary>
       <div class="code-links"></div>
       <pre><code>Loading…</code></pre>
     </details>
-  </div>
-</section>
-
-<section id="case">
-  <div class="wrap">
-    <h2><span class="num">THE CASE</span>Laser-cut acrylic concept</h2>
-    <ul class="pts">
-      <li>Two clear 1/4 inch acrylic plates held apart by two slotted side walls, so no standoffs are needed</li>
-      <li>The top plate carries the distance sensor, the note gauge with the servo needle, the note light, the knob and the octave button</li>
-      <li>The breadboard and Feather sit on the bottom plate, with the USB cable out through the open side</li>
-    </ul>
-    <figure style="margin-top:20px">
-      <img src="images/case-acrylic-concept.png" alt="Concept drawing of the Air Synth case: two clear acrylic plates with slotted side walls, a gauge with a needle, a distance sensor, a knob and a button on top" loading="lazy">
-      <figcaption>Concept only: sizes are placeholders until the parts are measured.</figcaption>
-    </figure>
-    <figure style="margin-top:32px">
-      <img src="images/case-concept.png" alt="Top view sketch of the control layout: distance sensor on the left, pitch gauge in the middle, knob and octave button on the right" loading="lazy">
-      <figcaption>Layout of the controls, seen from above.</figcaption>
-    </figure>
   </div>
 </section>
 
@@ -289,15 +254,17 @@
 
 <section id="process">
   <div class="wrap">
-    <h2><span class="num">PROCESS</span>Decisions so far</h2>
-    <p><strong>Where it stands:</strong> the design, both sketches, the wiring plan and the case concept are done. The circuit is being built and the code has not been tested on the board yet.</p>
+    <h2><span class="num">PROCESS</span>Problems &amp; fixes</h2>
+    <p><strong>Where it stands:</strong> the light sensor channel works end to end. The touch pads and the ultrasonic sensor are wired and coded but not working yet, so this is a build in progress.</p>
     <ul class="pts">
-      <li><strong>From last project:</strong> the previous controller only got its light sensor working, so this one starts from a wiring plan drawn for the real board and the real parts</li>
-      <li><strong>Touch pad to button:</strong> the octave control was planned as a touch pad and changed to a push button, which is more reliable</li>
-      <li><strong>Joystick to knob:</strong> a joystick was planned for pan and vibrato. A single knob replaced it, and pan was dropped because it is hard to hear on laptop speakers</li>
-      <li><strong>Bigger breadboard:</strong> moved to a full-size board so each part has its own clear area</li>
-      <li><strong>Sensor on wires:</strong> the ultrasonic sensor hangs off the board on four jumper wires, which suits mounting it under the top plate of the case</li>
-      <li><strong>Next:</strong> wire and test one sensor at a time, measure the parts, cut the acrylic, then record the video</li>
+      <li><strong>From buttons to sensors:</strong> started from the class demo that sent four button states as one comma-separated line, and replaced the on/off values with sensor ranges</li>
+      <li><strong>Choosing sensors:</strong> planned a microphone first, but its header pins were not soldered, so the photoresistor took its place</li>
+      <li><strong>Diagram vs. real board:</strong> the first wiring diagram assumed bare pins in the breadboard; my Feather has sockets on top, so the diagram was redrawn to wire by socket label</li>
+      <li><strong>Upload failed:</strong> “Failed to connect to ESP32 … serial TX path seems to be down”. Pulling the 3V wire during upload let the sketch load</li>
+      <li><strong>Restart loop:</strong> with the ultrasonic sensor powered, the Serial Monitor showed the boot text over and over. Adding the sensors back one at a time showed the photoresistor was fine and the ultrasonic sensor's connection was the trigger</li>
+      <li><strong>Likely cause, still to confirm:</strong> the four wires on the Feather's short side may sit one socket off, which would put the sensor's Trig wire on pin 12 (a pin that affects start-up) and the pad wires on pins the code does not read</li>
+      <li><strong>Next:</strong> re-seat those four wires by label (14, 32, 33, 27), retest all four channels, then record the final video</li>
+    </ul>
     </ul>
   </div>
 </section>
@@ -317,7 +284,7 @@
       Set vertical: true for a video filmed upright.
    ================================================================== */
 const VIDEOS = {
-  final: { url: "", vertical: true },
+  final: { url: "https://youtube.com/shorts/bPxBC59xSi0", vertical: true },
 };
 
 /* ==================================================================
