@@ -1,6 +1,7 @@
 /*
   Air Synth  (W14)
-  A one-voice French horn played with sensors on an ESP32.
+  A French horn played with sensors on an ESP32.
+  The sound is real French horn recordings, one for each note.
 
   The ESP32 sends one line of five numbers, each 0-1000, at 115200 baud:
 
@@ -28,6 +29,11 @@
   Handy for a drone, and for testing when the distance sensor misbehaves.
 
   Needs the Sound library: Sketch > Import Library > Manage Libraries > "Sound".
+
+  Needs the "data" folder that comes with this sketch (16 files, horn_45.wav to
+  horn_81.wav). It must sit inside the AirSynth folder, next to this file.
+  The recordings are from the VSCO 2 Community Edition orchestra (Creative
+  Commons Zero, free to use), trimmed and tuned so each one loops smoothly.
 */
 
 import processing.serial.*;
@@ -52,34 +58,28 @@ boolean live = false;
 float[] target = new float[CHANNELS];   // newest values, 0.0-1.0
 float[] val = new float[CHANNELS];      // eased values
 
-// ---------- the voice: a French horn ----------
-// The horn is built from pure sine tones stacked on top of each other: the note
-// itself plus its overtones. What makes it sound like a horn and not an organ:
-//   * the overtones near 350 Hz are the strongest, whatever note is played
-//     (that fixed "body" is the horn's bell and tubing);
-//   * each note starts dark and a touch flat, then opens up and settles:
-//     the low overtones arrive first and the high ones a moment later;
-//   * a held note gets a slight natural waver after a moment;
-//   * two players a hair out of tune with each other, in a hall with some echo.
-final int PARTIALS = 12;                      // overtones per player
-SinOsc[] hornA = new SinOsc[PARTIALS];        // first player
-SinOsc[] hornB = new SinOsc[PARTIALS];        // second player, slightly detuned
-Reverb hall;
+// ---------- the voice: a real French horn ----------
+// Every note the instrument can play has its own recording of a real French
+// horn holding that note (data/horn_<note number>.wav). All sixteen play all
+// the time, silently, in a loop. To play a note, its recording is turned up;
+// to change note, one fades out while the next fades in, like a player
+// slurring from one note to the next.
+final int[] HORN_NOTES = { 45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81 };
+SoundFile[] horn = new SoundFile[HORN_NOTES.length];
+LowPass mute;                       // softens the tone when the light sensor is dark
+boolean filesMissing = false;       // true if the data folder was not found
 
 // Knobs for the sound. Change these to taste.
-final float HORN_VOLUME   = 0.45;   // overall loudness, 0 to about 0.5
-final float BODY_HZ       = 340;    // where the horn's tone is strongest
-final float ATTACK_SEC    = 0.055;  // how fast the lowest tone of a note swells in
-final float BLOOM         = 0.25;   // how much later each higher overtone arrives (0 = all together)
-final float RELEASE_SEC   = 0.30;   // how long it takes to fade when played by hand
-final float GLIDE_SEC     = 0.035;  // how long a slide between two notes takes
-final float SCOOP         = 0.15;   // how flat a note starts, in semitones
-final float NATURAL_WAVER = 0.06;   // waver on a held note, in semitones (0 = none)
-final float DETUNE_CENTS  = 3;      // how far apart the two players are (0 = one player)
-final float HALL_ECHO     = 0.25;   // amount of hall echo, 0 to 1
+final float HORN_VOLUME   = 0.8;    // overall loudness, 0 to 1
+final float ATTACK_SEC    = 0.05;   // how fast a note swells in from silence
+final float RELEASE_SEC   = 0.28;   // how long a note takes to fade out
+final float SLUR_SEC      = 0.035;  // how fast one note hands over to the next
+final float VIBRATO_MAX   = 0.5;    // vibrato with the knob fully up, in semitones
+final float DARK_HZ       = 700;    // tone with the light sensor covered (lower = more muffled)
+final float BRIGHT_HZ     = 9000;   // tone in full light (the recording as it is)
 
 // The sound runs on its own fast clock (soundLoop, below), about 300 times a
-// second, so loudness and pitch change smoothly instead of in 60 steps a second.
+// second, so loudness changes smoothly instead of in 60 steps a second.
 // draw() only says what it wants through these:
 volatile float wantMidi = 57;       // the note to play
 volatile float wantGate = 0;        // 1 = sound, 0 = silence
@@ -89,8 +89,6 @@ volatile float wantBright = 0.6;    // light sensor, 0-1
 volatile float freqNow = 220;
 volatile float toneNow = 0;
 volatile float vibratoDepth = 0;
-float glideMidi = 57;
-float noteAge = 0;                  // seconds since the current note began
 
 volatile float level = 0; // current loudness, 0.0-1.0 (eased, so notes fade in and out)
 volatile float vibratoPhase = 0;
@@ -102,26 +100,30 @@ void setup() {
   colorMode(HSB, 360, 100, 100, 100);
   textFont(createFont("Monospaced", 14));
 
-  for (int i = 0; i < PARTIALS; i++) {
-    hornA[i] = new SinOsc(this);
-    hornB[i] = new SinOsc(this);
-    hornA[i].amp(0);
-    hornB[i].amp(0);
-    hornA[i].play();
-    hornB[i].play();
+  for (int i = 0; i < HORN_NOTES.length; i++) {
+    String name = "horn_" + HORN_NOTES[i] + ".wav";
+    if (!new java.io.File(dataPath(name)).exists()) {
+      filesMissing = true;
+      println("Missing sound file: " + dataPath(name));
+      continue;
+    }
+    horn[i] = new SoundFile(this, name);
+    horn[i].amp(0);
+    horn[i].loop();
+    horn[i].amp(0);
+  }
+  if (filesMissing) {
+    println("Put the data folder (horn_45.wav to horn_81.wav) inside the AirSynth folder, next to AirSynth.pde.");
   }
   try {
-    hall = new Reverb(this);
-    hall.room(0.8);
-    hall.damp(0.6);
-    hall.wet(HALL_ECHO);
-    for (int i = 0; i < PARTIALS; i++) {
-      hall.process(hornA[i]);
-      hall.process(hornB[i]);
+    mute = new LowPass(this);
+    for (int i = 0; i < HORN_NOTES.length; i++) {
+      if (horn[i] != null) mute.process(horn[i], BRIGHT_HZ);
     }
   }
   catch (Throwable t) {
-    println("Hall echo is not available in this version of the Sound library. Playing without it.");
+    mute = null;
+    println("The tone filter is not available in this version of the Sound library. The light sensor will not change the tone.");
   }
 
   String[] ports = Serial.list();
@@ -146,20 +148,19 @@ void setup() {
   thread("soundLoop");          // start the sound's own fast clock
 }
 
-// How loud an overtone at this frequency is. Strongest at BODY_HZ, weaker
-// below it, and fading above it: fading fast when the tone is dark, slowly
-// when it is brassy.
-float hornGain(float hz, float tone) {
-  if (hz > 8000) return 0;
-  if (hz < BODY_HZ) return pow(hz / BODY_HZ, 1.3);
-  return pow(BODY_HZ / hz, lerp(3.8, 1.9, tone));
+// Which recording belongs to this note number.
+int hornIndex(float midi) {
+  int best = 0;
+  for (int i = 1; i < HORN_NOTES.length; i++) {
+    if (abs(HORN_NOTES[i] - midi) < abs(HORN_NOTES[best] - midi)) best = i;
+  }
+  return best;
 }
 
 // Runs for as long as the sketch does, on its own thread.
 void soundLoop() {
-  float detune = pow(2, DETUNE_CENTS / 1200.0);
-  float[] gain = new float[PARTIALS];
-  float[] env = new float[PARTIALS];    // each overtone has its own loudness curve
+  float[] env = new float[HORN_NOTES.length];   // loudness of each recording, 0-1
+  float lastCutoff = 0;
   int last = millis();
   while (true) {
     try {
@@ -167,49 +168,45 @@ void soundLoop() {
       float dt = constrain((now - last) / 1000.0, 0.001, 0.05);
       last = now;
 
-      // Loudness: swell in, fade out.
-      float goal = wantGate;
-      // Low overtones swell in first and high ones follow; high ones fade first.
-      float before = level;
-      for (int i = 0; i < PARTIALS; i++) {
-        float seconds = (goal > env[i]) ? ATTACK_SEC * (1 + BLOOM * i) : RELEASE_SEC / (1 + 0.2 * i);
+      int current = hornIndex(wantMidi);
+      boolean on = wantGate > 0.5;
+      boolean fromSilence = (level - env[current]) < 0.05;   // no other note is still sounding
+
+      // Loudness: the current note's recording swells in, all others fade out.
+      // While the gate stays on, a change of note is a quick crossfade (a slur).
+      float sum = 0;
+      for (int i = 0; i < env.length; i++) {
+        float goal = (on && i == current) ? 1 : 0;
+        float seconds;
+        if (goal > env[i]) seconds = fromSilence ? ATTACK_SEC : SLUR_SEC;
+        else seconds = on ? SLUR_SEC : RELEASE_SEC;
         env[i] += (goal - env[i]) * (1 - exp(-dt / seconds));
+        if (env[i] < 0.0005) env[i] = 0;
+        sum += env[i];
       }
-      level = env[0];
+      level = constrain(sum, 0, 1);
 
-      // A note that starts from silence begins on its own pitch; otherwise slide.
-      if (before < 0.02) {
-        glideMidi = wantMidi;
-        if (goal > 0.5 && noteAge > 0.2) noteAge = 0;
-      }
-      if (goal > 0.5) noteAge += dt; 
-      else if (level < 0.02) noteAge = 1;   // ready to restart at the next note
-      glideMidi += (wantMidi - glideMidi) * (1 - exp(-dt / GLIDE_SEC));
-
-      // Pitch: the knob's vibrato, a slight natural waver on held notes,
-      // and a tiny scoop up into each new note.
-      float natural = NATURAL_WAVER * constrain((noteAge - 0.35) / 0.6, 0, 1);
-      vibratoDepth = wantWobble * 0.6 + natural;
+      // Pitch: the recordings are already in tune. The knob adds vibrato by
+      // playing them a touch faster and slower.
+      vibratoDepth = wantWobble * VIBRATO_MAX;
       vibratoPhase += dt * (28 + wantWobble * 6);          // about 5 wavers a second
-      float scoop = -SCOOP * exp(-noteAge / 0.04);
-      float hz = midiToFreq(glideMidi + sin(vibratoPhase) * vibratoDepth + scoop);
-      freqNow = hz;
+      float bend = sin(vibratoPhase) * vibratoDepth;       // in semitones
+      float speed = pow(2, bend / 12.0);
+      freqNow = midiToFreq(HORN_NOTES[current] + bend);
 
-      // Tone: the light sensor sets how brassy, and each note opens up as it swells.
+      // Tone: the light sensor opens or closes a filter, like a hand in the bell.
       float tone = constrain(wantBright * (0.45 + 0.55 * level), 0, 1);
       toneNow = tone;
-
-      float sum = 0;
-      for (int i = 0; i < PARTIALS; i++) {
-        gain[i] = hornGain(hz * (i + 1), tone);
-        sum += gain[i];
+      float cutoff = DARK_HZ * pow(BRIGHT_HZ / DARK_HZ, tone);
+      if (mute != null && abs(cutoff - lastCutoff) > lastCutoff * 0.01) {
+        mute.freq(cutoff);
+        lastCutoff = cutoff;
       }
-      float scale = (sum > 0) ? HORN_VOLUME / sum : 0;
-      for (int i = 0; i < PARTIALS; i++) {
-        hornA[i].freq(hz * (i + 1));
-        hornA[i].amp(scale * gain[i] * env[i] * 0.6);
-        hornB[i].freq(hz * (i + 1) * detune);
-        hornB[i].amp(scale * gain[i] * env[i] * (DETUNE_CENTS > 0 ? 0.4 : 0));
+
+      for (int i = 0; i < env.length; i++) {
+        if (horn[i] == null) continue;
+        horn[i].amp(HORN_VOLUME * env[i]);
+        if (env[i] > 0) horn[i].rate(speed);
       }
       delay(3);
     }
@@ -222,6 +219,7 @@ void soundLoop() {
 void serialEvent(Serial p) {
   try {
     String line = p.readStringUntil('\n');
+    println("From the board: " + line);
     if (line == null) return;
     String[] parts = split(trim(line), ',');
     if (parts.length < CHANNELS) return;
@@ -233,6 +231,7 @@ void serialEvent(Serial p) {
   }
   catch (Exception e) {
     // A garbled line now and then is normal. Skip it.
+    println("Encountered error: " + e);
   }
 }
 
@@ -322,6 +321,12 @@ void draw() {
   endShape(CLOSE);
 
   drawHud(midi, freq, tone);
+
+  if (filesMissing) {
+    fill(0, 80, 100);
+    textAlign(CENTER, CENTER);
+    text("Sound files not found. Put the \"data\" folder inside the AirSynth folder.", width / 2, 30);
+  }
 }
 
 String noteName(int midi) {
