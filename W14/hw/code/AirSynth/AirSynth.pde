@@ -9,14 +9,14 @@
 
     pitch    hand distance        -> which note plays (snapped to a pentatonic scale)
     gate     hand in range or not -> the note sounds only while a hand is over the sensor
-    bright   light sensor         -> filter: dark = muffled, light = bright and buzzy
+    bright   light sensor         -> tone: dark = soft and round, light = brassy
     wobble   knob                 -> vibrato (how much, and how fast, the note wavers)
     octave   push button          -> jumps the note one octave up while pressed
 
   What you see is what you hear:
     height of the orb   = pitch (the note name is printed beside it)
     size                = loudness
-    colour and glow     = filter brightness
+    colour and glow     = tone brightness
     wavy outline        = vibrato
 
   No board plugged in? Demo mode:
@@ -44,7 +44,7 @@ final int BAUD = 115200;
 
 final int CHANNELS = 5;
 final int PITCH = 0, BRIGHT = 1, WOBBLE = 2, GATE = 3, OCTAVE = 4;
-final String[] LABELS = { "PITCH", "BRIGHT", "VIBRATO", "GATE", "OCTAVE" };
+final String[] LABELS = { "PITCH", "TONE", "VIBRATO", "GATE", "OCTAVE" };
 
 // A minor pentatonic over two octaves, as MIDI note numbers.
 final int[] SCALE = { 45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69 };
@@ -56,9 +56,16 @@ boolean live = false;
 float[] target = new float[CHANNELS];   // newest values, 0.0-1.0
 float[] val = new float[CHANNELS];      // eased values
 
-SawOsc saw;       // the main voice
-SinOsc sub;       // a soft octave below, for body
-LowPass filter;
+// The voice: a French horn built from six pure sine tones stacked on top of
+// each other. The lowest is the note itself; the others are its overtones.
+// A horn has a strong, round low tone and only a little of the high overtones,
+// and it turns brassier when it is played louder or brighter.
+final int PARTIALS = 6;
+SinOsc[] horn = new SinOsc[PARTIALS];
+final float[] HORN_SOFT   = { 1.00, 0.45, 0.18, 0.06, 0.02, 0.00 };   // mellow mix
+final float[] HORN_BRASSY = { 1.00, 0.80, 0.55, 0.36, 0.22, 0.12 };   // bright mix
+final float HORN_VOLUME = 0.28;   // overall loudness; keep at or below 0.3
+float glideMidi = 57;             // the pitch slides here instead of jumping
 
 float level = 0;          // current loudness, 0.0-1.0 (eased, so notes fade in and out)
 float vibratoPhase = 0;
@@ -95,15 +102,11 @@ void setup() {
   colorMode(HSB, 360, 100, 100, 100);
   textFont(createFont("Monospaced", 14));
 
-  saw = new SawOsc(this);
-  sub = new SinOsc(this);
-  filter = new LowPass(this);
-  saw.amp(0);
-  sub.amp(0);
-  saw.play();
-  sub.play();
-  filter.process(saw);
-  filter.freq(800);
+  for (int i = 0; i < PARTIALS; i++) {
+    horn[i] = new SinOsc(this);
+    horn[i].amp(0);
+    horn[i].play();
+  }
 
   String[] ports = Serial.list();
   println("Serial ports:");
@@ -204,19 +207,24 @@ void draw() {
 
   vibratoPhase += 0.25 + val[WOBBLE] * 0.3;              // about 2 to 5 wobbles a second
   float vibratoDepth = val[WOBBLE] * 0.6;                // up to 0.6 of a semitone
-  float freq = midiToFreq(midi + sin(vibratoPhase) * vibratoDepth);
 
-  float cutoff = 200 * pow(30, val[BRIGHT]);             // 200 Hz (dark) to 6000 Hz (bright)
+  // Slide smoothly from one note to the next, the way a horn player slurs.
+  // A note that starts from silence begins exactly on pitch.
+  if (level < 0.02) glideMidi = midi;
+  glideMidi = lerp(glideMidi, midi, 0.3);
+  float freq = midiToFreq(glideMidi + sin(vibratoPhase) * vibratoDepth);
 
   float goal = (latch || target[GATE] > 0.3) ? 1 : 0;
   if (songOn) goal = songGate ? 1 : 0;
-  level = lerp(level, goal, goal > level ? 0.25 : (songOn ? 0.15 : 0.06)); // quick attack, slow release
+  level = lerp(level, goal, goal > level ? 0.10 : (songOn ? 0.12 : 0.05)); // soft, breathy start and a gentle fade
 
-  saw.freq(freq);
-  saw.amp(level * 0.5);
-  sub.freq(freq / 2);
-  sub.amp(level * 0.25);
-  filter.freq(cutoff);
+  // Tone: the light sensor sets how brassy it is, and the note opens up as it swells.
+  float tone = constrain(val[BRIGHT] * (0.55 + 0.45 * level), 0, 1);
+
+  for (int i = 0; i < PARTIALS; i++) {
+    horn[i].freq(freq * (i + 1));
+    horn[i].amp(level * HORN_VOLUME * lerp(HORN_SOFT[i], HORN_BRASSY[i], tone));
+  }
 
   // ---------- picture ----------
   noStroke();
@@ -263,14 +271,14 @@ void draw() {
   }
   endShape(CLOSE);
 
-  drawHud(midi, freq, cutoff);
+  drawHud(midi, freq, tone);
 }
 
 String noteName(int midi) {
   return NOTE_NAMES[midi % 12] + (midi / 12 - 1);
 }
 
-void drawHud(int midi, float freq, float cutoff) {
+void drawHud(int midi, float freq, float tone) {
   float h = 100;
   float y0 = height - h;
   noStroke();
@@ -292,7 +300,7 @@ void drawHud(int midi, float freq, float cutoff) {
 
   fill(0, 0, 80);
   textAlign(LEFT, BASELINE);
-  text(noteName(midi) + "   " + nf(freq, 0, 1) + " Hz   filter " + int(cutoff) + " Hz", 16, y0 + 78);
+  text(noteName(midi) + "   " + nf(freq, 0, 1) + " Hz   tone " + int(tone * 100) + "%", 16, y0 + 78);
   textAlign(RIGHT, BASELINE);
   fill(0, 0, 60);
   text((songOn ? "PLAYING: " + SONG_NAME + "   " : "press P for the tune   ") + (latch ? "LATCHED   " : "") + (live ? "ESP32 connected" : "demo mode (mouse + keys)"), width - 16, y0 + 78);
