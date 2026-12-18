@@ -27,6 +27,10 @@
   With or without the board: press SPACE to latch the note on or off.
   Handy for a drone, and for testing when the distance sensor misbehaves.
 
+  It plays its own tune as soon as it starts, like a music box. Press P to stop or start.
+  The tune is "The Long Road Home", a slow folk waltz. While it plays, the light sensor, knob and octave
+  button still shape the sound, so you can perform along with it.
+
   Needs the Sound library: Sketch > Import Library > Manage Libraries > "Sound".
 */
 
@@ -61,6 +65,31 @@ float vibratoPhase = 0;
 float demoBright = 0.6;
 boolean latch = false;      // SPACE toggles: note stays on
 
+// ---------- the tune: "The Long Road Home" ----------
+// Each pair is: which rung of the scale (0 = lowest, 10 = highest, -1 = silence),
+// then how many beats it lasts. Change the numbers to write your own tune.
+// A folk waltz, three beats to the bar.
+final float[] SONG = {
+  // 1: setting out
+  4,1,  6,2,     7,1,  8,2,     9,1.5, 8,0.5, 7,1,     6,3,
+  5,1,  6,2,     7,1,  8,1,  9,1,     10,2,  9,1,      8,3,
+  // 2: looking back
+  9,1,  10,2,    9,1,  8,1,  7,1,     8,1.5, 7,0.5, 6,1,     5,3,
+  4,1,  5,1,  6,1,     7,2,  8,1,     7,1.5, 6,0.5, 5,1,     6,3,
+  // 3: the first tune again, and home
+  4,1,  6,2,     7,1,  8,2,     9,1.5, 8,0.5, 7,1,     6,3,
+  5,1,  6,2,     7,1,  8,1,  9,1,     10,2,  9,1,      7,1,  6,2,
+  6,3,  -1,3
+};
+final String SONG_NAME = "The Long Road Home";
+final float SONG_BPM = 126;
+// The tune starts by itself when the sketch starts. To start silent, change this to false.
+final boolean AUTO_PLAY = true;
+boolean songOn = AUTO_PLAY;
+int songStartMillis = 0;
+int songStep = 0;           // rung being played now
+boolean songGate = false;   // false during rests and the tiny gap between notes
+
 void setup() {
   size(900, 700);
   colorMode(HSB, 360, 100, 100, 100);
@@ -94,6 +123,8 @@ void setup() {
   } else {
     println("No serial ports found. Running in demo mode.");
   }
+
+  songStartMillis = millis();   // begin the tune from its first note
 }
 
 void serialEvent(Serial p) {
@@ -127,6 +158,30 @@ void demoInput() {
 
 void keyPressed() {
   if (key == ' ') latch = !latch;
+  if (key == 'p' || key == 'P') {
+    songOn = !songOn;
+    songStartMillis = millis();
+  }
+}
+
+// Works out which note of the tune should be sounding right now.
+void updateSong() {
+  float beatMillis = 60000.0 / SONG_BPM;
+  float total = 0;
+  for (int i = 1; i < SONG.length; i += 2) total += SONG[i];
+  float beat = ((millis() - songStartMillis) / beatMillis) % total;   // loops forever
+
+  float start = 0;
+  for (int i = 0; i < SONG.length; i += 2) {
+    float len = SONG[i + 1];
+    if (beat < start + len) {
+      if (SONG[i] >= 0) songStep = int(SONG[i]);
+      // Let go just before the next note so repeated notes sound separate.
+      songGate = SONG[i] >= 0 && (beat - start) < len - 0.12;
+      return;
+    }
+    start += len;
+  }
 }
 
 float midiToFreq(float midi) {
@@ -141,6 +196,10 @@ void draw() {
 
   // ---------- sound ----------
   int step = constrain(int(val[PITCH] * SCALE.length), 0, SCALE.length - 1);
+  if (songOn) {
+    updateSong();
+    step = constrain(songStep, 0, SCALE.length - 1);
+  }
   int midi = SCALE[step] + (target[OCTAVE] > 0.5 ? 12 : 0);
 
   vibratoPhase += 0.25 + val[WOBBLE] * 0.3;              // about 2 to 5 wobbles a second
@@ -150,7 +209,8 @@ void draw() {
   float cutoff = 200 * pow(30, val[BRIGHT]);             // 200 Hz (dark) to 6000 Hz (bright)
 
   float goal = (latch || target[GATE] > 0.3) ? 1 : 0;
-  level = lerp(level, goal, goal > level ? 0.25 : 0.06); // quick attack, slow release
+  if (songOn) goal = songGate ? 1 : 0;
+  level = lerp(level, goal, goal > level ? 0.25 : (songOn ? 0.15 : 0.06)); // quick attack, slow release
 
   saw.freq(freq);
   saw.amp(level * 0.5);
@@ -235,5 +295,5 @@ void drawHud(int midi, float freq, float cutoff) {
   text(noteName(midi) + "   " + nf(freq, 0, 1) + " Hz   filter " + int(cutoff) + " Hz", 16, y0 + 78);
   textAlign(RIGHT, BASELINE);
   fill(0, 0, 60);
-  text((latch ? "LATCHED   " : "") + (live ? "ESP32 connected" : "demo mode (mouse + keys)"), width - 16, y0 + 78);
+  text((songOn ? "PLAYING: " + SONG_NAME + "   " : "press P for the tune   ") + (latch ? "LATCHED   " : "") + (live ? "ESP32 connected" : "demo mode (mouse + keys)"), width - 16, y0 + 78);
 }

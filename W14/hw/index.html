@@ -136,10 +136,10 @@
   <div class="wrap">
     <div class="eyebrow">Creative Technology · Sensors to sound</div>
     <h1>Air Synth<span class="dot" aria-hidden="true"></span></h1>
-    <p class="lede">A one-voice synthesizer you play with a hand in the air. Four sensors on an ESP32 send their readings to Processing, which makes the sound and the picture. Work in progress: designed and coded, build under way.</p>
+    <p class="lede">A synthesizer in a box, played with a hand in the air. It also plays its own tune.</p>
     <div class="actions">
       <a class="btn primary" id="repo-link" href="#" target="_blank" rel="noopener">View code on GitHub</a>
-      <a class="btn" href="#build">How it's wired</a>
+      <a class="btn" href="#video">Watch the video</a>
       <a class="btn" href="#case">The case</a>
     </div>
   </div>
@@ -148,11 +148,10 @@
 <nav class="toc" aria-label="Sections">
   <div class="wrap">
     <a href="#idea">Idea</a>
-    <a href="#design">Design choices</a>
-    <a href="#build">Build</a>
-    <a href="#serial">Serial &amp; sound</a>
-    <a href="#case">Case</a>
     <a href="#video">Video</a>
+    <a href="#build">Build</a>
+    <a href="#serial">Code</a>
+    <a href="#case">Case</a>
     <a href="#process">Process</a>
   </div>
 </nav>
@@ -162,36 +161,21 @@
 <section id="idea">
   <div class="wrap">
     <h2><span class="num">THE IDEA</span>Four sensors, one voice</h2>
-    <ul class="pts">
-      <li>The ESP32 reads four sensors and sends five numbers to the computer in one line of text</li>
-      <li>A Processing sketch turns those numbers into a synthesizer voice with the Sound library</li>
-      <li>The same numbers draw the picture, so what you see is what you hear</li>
-      <li>A servo needle and an LED on the instrument show the note without looking at the screen</li>
-    </ul>
+    <p>An ESP32 reads four sensors and sends them to Processing, which makes the sound and the picture.</p>
     <table>
-      <tr><th>Sensor</th><th>What you do</th><th>What it changes</th></tr>
-      <tr><td>Ultrasonic distance sensor</td><td>raise or lower a hand above it</td><td>which note plays (11 notes of an A minor pentatonic scale), and whether a note sounds at all</td></tr>
-      <tr><td>Photoresistor (light)</td><td>shade it or let light in</td><td>the filter: dark is muffled, bright is buzzy</td></tr>
-      <tr><td>Knob (potentiometer)</td><td>turn it</td><td>vibrato: how much and how fast the note wavers</td></tr>
-      <tr><td>Push button</td><td>hold it</td><td>jumps the note one octave up</td></tr>
+      <tr><th>Sensor</th><th>What it changes</th></tr>
+      <tr><td>Distance (hand height)</td><td>the note</td></tr>
+      <tr><td>Light</td><td>the tone: dark is muffled, bright is buzzy</td></tr>
+      <tr><td>Knob</td><td>vibrato</td></tr>
+      <tr><td>Button</td><td>one octave up</td></tr>
     </table>
   </div>
 </section>
 
-<section id="design">
+<section id="video">
   <div class="wrap">
-    <h2><span class="num">DESIGN CHOICES</span>Who it is for and why it is laid out this way</h2>
-    <div class="controls">
-      <div class="control"><b>Personal or general</b>General. Nothing needs tuning for one person: the light sensor learns the room by itself and the notes are snapped to a scale, so any hand height sounds right.</div>
-      <div class="control"><b>Solo or shared</b>One player, two hands. One hand plays pitch in the air, the other rests on the knob and the button.</div>
-      <div class="control"><b>Genre</b>No fixed genre. The pentatonic scale and the slow fade suit ambient, drone-like playing, and it cannot hit a wrong note.</div>
-      <div class="control"><b>Choosing parameters</b>The biggest gesture controls the most important thing: the whole arm sets pitch. Small finger movements handle tone, vibrato and octave.</div>
-    </div>
-    <ul class="pts">
-      <li><strong>Ergonomics:</strong> the distance sensor sits on the left with clear air above it, and the knob and button sit together on the right under the other hand</li>
-      <li><strong>Light sensor at the back:</strong> it stays out of the shadow of the pitch hand, so pitch and tone do not interfere</li>
-      <li><strong>Feedback on the instrument:</strong> the needle points at the current note and the LED lights while a note sounds</li>
-    </ul>
+    <h2><span class="num">THE RESULT</span>Video</h2>
+    <div class="video" data-video="final" style="margin-top:20px"></div>
   </div>
 </section>
 
@@ -199,55 +183,31 @@
   <div class="wrap">
     <h2><span class="num">THE BUILD</span>Hardware &amp; wiring</h2>
     <div class="grid">
-      <div>
-        <h3 style="margin-top:0">Parts</h3>
-        <ul class="pts">
-          <li>Adafruit HUZZAH32 ESP32 Feather</li>
-          <li>Full-size breadboard, jumper wires</li>
-          <li>RCWL-1601 3V ultrasonic distance sensor</li>
-          <li>Photoresistor (CdS photocell) + 10 kΩ resistor</li>
-          <li>10 kΩ potentiometer (knob)</li>
-          <li>Push button</li>
-          <li>Servo (pitch needle)</li>
-          <li>LED + 220 Ω resistor (note light)</li>
-        </ul>
-      </div>
-      <div>
-        <h3 style="margin-top:0">Connections</h3>
-        <table>
-          <tr><th>Part</th><th>Feather socket</th></tr>
-          <tr><td>Power rails</td><td><code>3V</code> to +, <code>GND</code> to –</td></tr>
-          <tr><td>Ultrasonic Trig</td><td><code>27</code></td></tr>
-          <tr><td>Ultrasonic Echo</td><td><code>14</code></td></tr>
-          <tr><td>Photoresistor</td><td>+ rail to <code>A2</code>, 10 kΩ from <code>A2</code> to – rail</td></tr>
-          <tr><td>Knob middle leg</td><td><code>A3</code> (outer legs to + and –)</td></tr>
-          <tr><td>Push button</td><td><code>32</code> (other side to –)</td></tr>
-          <tr><td>Note LED</td><td><code>21</code>, then 220 Ω to –</td></tr>
-          <tr><td>Servo signal</td><td><code>33</code> (red to <code>USB</code>, brown to –)</td></tr>
-        </table>
-      </div>
+      <figure>
+        <img src="images/wiring-diagram.png" alt="Breadboard wiring diagram for the Air Synth: ultrasonic sensor on sockets 27 and 14, photoresistor on A2, knob on A3, push button on 32, LED on 21 and servo on 33" loading="lazy">
+        <figcaption>Wiring plan.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/build.jpg" alt="The finished circuit on a full-size breadboard, with the ultrasonic sensor and the servo on wires beside it" loading="lazy">
+        <figcaption>The circuit before it went into the case.</figcaption>
+      </figure>
     </div>
-    <figure style="margin-top:32px">
-      <img src="images/wiring-diagram.png" alt="Breadboard wiring diagram for the Air Synth: ultrasonic sensor on sockets 27 and 14, photoresistor on A2, knob on A3, push button on 32, LED on 21 and servo on 33" loading="lazy">
-      <figcaption>Wiring plan. Wires go by the label printed beside each socket on the Feather.</figcaption>
-    </figure>
-    <div class="ph" style="margin-top:32px">Build photos coming soon</div>
+    <table style="margin-top:28px">
+      <tr><th>Part</th><th>Feather socket</th></tr>
+      <tr><td>Ultrasonic sensor</td><td>Trig <code>27</code>, Echo <code>14</code></td></tr>
+      <tr><td>Photoresistor</td><td><code>A2</code>, with 10 kΩ to –</td></tr>
+      <tr><td>Knob</td><td><code>A3</code></td></tr>
+      <tr><td>Push button</td><td><code>32</code></td></tr>
+      <tr><td>Note LED</td><td><code>21</code>, with 220 Ω to –</td></tr>
+      <tr><td>Servo needle</td><td><code>33</code></td></tr>
+    </table>
   </div>
 </section>
 
 <section id="serial">
   <div class="wrap">
-    <h2><span class="num">THE LINK</span>Serial communication &amp; sound</h2>
-    <ul class="pts">
-      <li>The ESP32 sends one line at 115200 baud, many times a second: <code>pitch,bright,wobble,gate,octave</code>, for example <code>412,800,0,1000,0</code></li>
-      <li>Every value is scaled to 0–1000 on the board, so Processing treats each channel the same way</li>
-      <li>Distance: the sensor sends a ping and times the echo. 5 cm to 45 cm becomes the pitch value, and <code>gate</code> says whether a hand is there at all</li>
-      <li>Light: the board learns the brightest and darkest readings as it runs, so it works in any room</li>
-      <li>Processing waits for the end of each line, splits it at the commas and eases toward the new values</li>
-      <li>Sound: a sawtooth oscillator plus a soft sine one octave below, through a low-pass filter. Pitch picks the note, light sets the filter, the knob adds vibrato, and notes fade in quickly and out slowly</li>
-      <li>Picture: an orb climbs a ladder of the 11 notes. Its size is loudness, its colour and glow follow the filter, and its outline wavers with the vibrato</li>
-      <li>Without a board plugged in, the sketch runs in a demo mode played with the mouse and keys</li>
-    </ul>
+    <h2><span class="num">THE CODE</span>Serial &amp; sound</h2>
+    <p>The board sends one line of five numbers, <code>pitch,bright,wobble,gate,octave</code>. Processing turns them into a filtered sawtooth voice and an orb on a ladder of notes. On start it plays its own tune, "The Long Road Home".</p>
     <details class="code" data-src="code/AirSynth_Controller/AirSynth_Controller.ino">
       <summary>AirSynth_Controller.ino (ESP32)</summary>
       <div class="code-links"></div>
@@ -263,41 +223,24 @@
 
 <section id="case">
   <div class="wrap">
-    <h2><span class="num">THE CASE</span>Laser-cut acrylic concept</h2>
-    <ul class="pts">
-      <li>Two clear 1/4 inch acrylic plates held apart by two slotted side walls, so no standoffs are needed</li>
-      <li>The top plate carries the distance sensor, the note gauge with the servo needle, the note light, the knob and the octave button</li>
-      <li>The breadboard and Feather sit on the bottom plate, with the USB cable out through the open side</li>
-    </ul>
+    <h2><span class="num">THE CASE</span>Laser-cut black acrylic</h2>
+    <p>Two 1/4 inch plates held apart by two slotted side walls. Each part fits an 11 × 5 inch board.</p>
     <figure style="margin-top:20px">
-      <img src="images/case-acrylic-concept.png" alt="Concept drawing of the Air Synth case: two clear acrylic plates with slotted side walls, a gauge with a needle, a distance sensor, a knob and a button on top" loading="lazy">
-      <figcaption>Concept only: sizes are placeholders until the parts are measured.</figcaption>
+      <img src="images/case-cut-file.png" alt="The laser cutting file: a top plate with holes and an engraved note scale, a bottom plate, and two side walls with tabs" loading="lazy">
+      <figcaption>Cutting file. <a href="case/airsynth-11x5-all.svg" download>Download the SVG</a>.</figcaption>
     </figure>
-    <figure style="margin-top:32px">
-      <img src="images/case-concept.png" alt="Top view sketch of the control layout: distance sensor on the left, pitch gauge in the middle, knob and octave button on the right" loading="lazy">
-      <figcaption>Layout of the controls, seen from above.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section id="video">
-  <div class="wrap">
-    <h2><span class="num">THE RESULT</span>Video</h2>
-    <div class="video" data-video="final" style="margin-top:20px"></div>
   </div>
 </section>
 
 <section id="process">
   <div class="wrap">
-    <h2><span class="num">PROCESS</span>Decisions so far</h2>
-    <p><strong>Where it stands:</strong> the design, both sketches, the wiring plan and the case concept are done. The circuit is being built and the code has not been tested on the board yet.</p>
+    <h2><span class="num">PROCESS</span>How it came together</h2>
     <ul class="pts">
-      <li><strong>From last project:</strong> the previous controller only got its light sensor working, so this one starts from a wiring plan drawn for the real board and the real parts</li>
-      <li><strong>Touch pad to button:</strong> the octave control was planned as a touch pad and changed to a push button, which is more reliable</li>
-      <li><strong>Joystick to knob:</strong> a joystick was planned for pan and vibrato. A single knob replaced it, and pan was dropped because it is hard to hear on laptop speakers</li>
-      <li><strong>Bigger breadboard:</strong> moved to a full-size board so each part has its own clear area</li>
-      <li><strong>Sensor on wires:</strong> the ultrasonic sensor hangs off the board on four jumper wires, which suits mounting it under the top plate of the case</li>
-      <li><strong>Next:</strong> wire and test one sensor at a time, measure the parts, cut the acrylic, then record the video</li>
+      <li>Planned the wiring for the real board first, then built and tested the circuit</li>
+      <li>Printed the case on paper and corrected the hole sizes against the real parts</li>
+      <li>Switched to black acrylic, so the LED and light sensor got their own holes in the lid</li>
+      <li>Shrank the case to fit 11 × 5 inch boards</li>
+      <li>Added a tune so it plays by itself, like a music box</li>
     </ul>
   </div>
 </section>
@@ -317,7 +260,7 @@
       Set vertical: true for a video filmed upright.
    ================================================================== */
 const VIDEOS = {
-  final: { url: "", vertical: true },
+  final: { url: "https://youtube.com/shorts/ErP0yDt4PaA", vertical: true },
 };
 
 /* ==================================================================
