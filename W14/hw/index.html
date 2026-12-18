@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Synth</title>
-<meta name="description" content="A one-voice synthesizer played in the air: four sensors on an ESP32 Feather send serial data to a Processing sketch that makes the sound and the picture.">
+<meta name="description" content="A French horn played in the air: four sensors on an ESP32 Feather send serial data to a Processing sketch that makes the sound and the picture.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
   <div class="wrap">
     <div class="eyebrow">Creative Technology · Sensors to sound</div>
     <h1>Air Synth<span class="dot" aria-hidden="true"></span></h1>
-    <p class="lede">A synthesizer in a box, played with a hand in the air. It also plays its own tune.</p>
+    <p class="lede">A French horn in a box, played with a hand in the air.</p>
     <div class="actions">
       <a class="btn primary" id="repo-link" href="#" target="_blank" rel="noopener">View code on GitHub</a>
       <a class="btn" href="#video">Watch the video</a>
@@ -165,7 +165,7 @@
     <table>
       <tr><th>Sensor</th><th>What it changes</th></tr>
       <tr><td>Distance (hand height)</td><td>the note</td></tr>
-      <tr><td>Light</td><td>the tone: dark is muffled, bright is buzzy</td></tr>
+      <tr><td>Light</td><td>the tone: dark is muffled, bright is brassy</td></tr>
       <tr><td>Knob</td><td>vibrato</td></tr>
       <tr><td>Button</td><td>one octave up</td></tr>
     </table>
@@ -175,7 +175,9 @@
 <section id="video">
   <div class="wrap">
     <h2><span class="num">THE RESULT</span>Video</h2>
-    <div class="video" data-video="final" style="margin-top:20px"></div>
+    <div class="video" data-video="horn" style="margin-top:20px"></div>
+    <h3>First version</h3>
+    <div class="video" data-video="final"></div>
   </div>
 </section>
 
@@ -207,7 +209,7 @@
 <section id="serial">
   <div class="wrap">
     <h2><span class="num">THE CODE</span>Serial &amp; sound</h2>
-    <p>The board sends one line of five numbers, <code>pitch,bright,wobble,gate,octave</code>. Processing turns them into a filtered sawtooth voice and an orb on a ladder of notes. On start it plays its own tune, "The Long Road Home".</p>
+    <p>The board sends one line of five numbers, <code>pitch,bright,wobble,gate,octave</code>. Processing plays a recording of a real French horn for each note and draws an orb on a ladder of notes. The recordings are in <code>code/AirSynth/data</code>, cut from the free VSCO 2 Community Edition library.</p>
     <details class="code" data-src="code/AirSynth_Controller/AirSynth_Controller.ino">
       <summary>AirSynth_Controller.ino (ESP32)</summary>
       <div class="code-links"></div>
@@ -240,7 +242,9 @@
       <li>Printed the case on paper and corrected the hole sizes against the real parts</li>
       <li>Switched to black acrylic, so the LED and light sensor got their own holes in the lid</li>
       <li>Shrank the case to fit 11 × 5 inch boards</li>
-      <li>Added a tune so it plays by itself, like a music box</li>
+      <li>Added a tune so it played by itself, like a music box, then took it out again</li>
+      <li>Tried to build a French horn tone from sine waves, three times</li>
+      <li>Switched to recordings of a real horn: one looped, tuned note for each of the 16 pitches</li>
     </ul>
   </div>
 </section>
@@ -260,6 +264,7 @@
       Set vertical: true for a video filmed upright.
    ================================================================== */
 const VIDEOS = {
+  horn: { url: "https://youtu.be/KU06eWptsMY", vertical: false },
   final: { url: "https://youtube.com/shorts/ErP0yDt4PaA", vertical: true },
 };
 
