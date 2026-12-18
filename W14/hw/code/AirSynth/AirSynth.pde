@@ -56,19 +56,47 @@ boolean live = false;
 float[] target = new float[CHANNELS];   // newest values, 0.0-1.0
 float[] val = new float[CHANNELS];      // eased values
 
-// The voice: a French horn built from six pure sine tones stacked on top of
-// each other. The lowest is the note itself; the others are its overtones.
-// A horn has a strong, round low tone and only a little of the high overtones,
-// and it turns brassier when it is played louder or brighter.
-final int PARTIALS = 6;
-SinOsc[] horn = new SinOsc[PARTIALS];
-final float[] HORN_SOFT   = { 1.00, 0.45, 0.18, 0.06, 0.02, 0.00 };   // mellow mix
-final float[] HORN_BRASSY = { 1.00, 0.80, 0.55, 0.36, 0.22, 0.12 };   // bright mix
-final float HORN_VOLUME = 0.28;   // overall loudness; keep at or below 0.3
-float glideMidi = 57;             // the pitch slides here instead of jumping
+// ---------- the voice: a French horn ----------
+// The horn is built from pure sine tones stacked on top of each other: the note
+// itself plus its overtones. What makes it sound like a horn and not an organ:
+//   * the overtones near 350 Hz are the strongest, whatever note is played
+//     (that fixed "body" is the horn's bell and tubing);
+//   * each note starts dark and a touch flat, then opens up and settles;
+//   * a held note gets a slight natural waver after a moment;
+//   * two players a hair out of tune with each other, in a hall with some echo.
+final int PARTIALS = 8;                       // overtones per player
+SinOsc[] hornA = new SinOsc[PARTIALS];        // first player
+SinOsc[] hornB = new SinOsc[PARTIALS];        // second player, slightly detuned
+Reverb hall;
 
-float level = 0;          // current loudness, 0.0-1.0 (eased, so notes fade in and out)
-float vibratoPhase = 0;
+// Knobs for the sound. Change these to taste.
+final float HORN_VOLUME   = 0.45;   // overall loudness, 0 to about 0.5
+final float BODY_HZ       = 350;    // where the horn's tone is strongest
+final float ATTACK_SEC    = 0.07;   // how long a note takes to swell in
+final float RELEASE_SEC   = 0.30;   // how long it takes to fade when played by hand
+final float GLIDE_SEC     = 0.035;  // how long a slide between two notes takes
+final float SCOOP         = 0.25;   // how flat a note starts, in semitones
+final float NATURAL_WAVER = 0.10;   // waver on a held note, in semitones (0 = none)
+final float DETUNE_CENTS  = 4;      // how far apart the two players are (0 = one player)
+final float HALL_ECHO     = 0.28;   // amount of hall echo, 0 to 1
+
+// The sound runs on its own fast clock (soundLoop, below), about 300 times a
+// second, so loudness and pitch change smoothly instead of in 60 steps a second.
+// draw() only says what it wants through these:
+volatile float wantMidi = 57;       // the note to play
+volatile float wantGate = 0;        // 1 = sound, 0 = silence
+volatile float wantWobble = 0;      // knob, 0-1
+volatile float wantBright = 0.6;    // light sensor, 0-1
+volatile boolean fastRelease = false;
+// ...and soundLoop reports back what it is doing, for the picture:
+volatile float freqNow = 220;
+volatile float toneNow = 0;
+volatile float vibratoDepth = 0;
+float glideMidi = 57;
+float noteAge = 0;                  // seconds since the current note began
+
+volatile float level = 0; // current loudness, 0.0-1.0 (eased, so notes fade in and out)
+volatile float vibratoPhase = 0;
 float demoBright = 0.6;
 boolean latch = false;      // SPACE toggles: note stays on
 
@@ -104,9 +132,25 @@ void setup() {
   textFont(createFont("Monospaced", 14));
 
   for (int i = 0; i < PARTIALS; i++) {
-    horn[i] = new SinOsc(this);
-    horn[i].amp(0);
-    horn[i].play();
+    hornA[i] = new SinOsc(this);
+    hornB[i] = new SinOsc(this);
+    hornA[i].amp(0);
+    hornB[i].amp(0);
+    hornA[i].play();
+    hornB[i].play();
+  }
+  try {
+    hall = new Reverb(this);
+    hall.room(0.8);
+    hall.damp(0.6);
+    hall.wet(HALL_ECHO);
+    for (int i = 0; i < PARTIALS; i++) {
+      hall.process(hornA[i]);
+      hall.process(hornB[i]);
+    }
+  }
+  catch (Throwable t) {
+    println("Hall echo is not available in this version of the Sound library. Playing without it.");
   }
 
   String[] ports = Serial.list();
@@ -129,6 +173,75 @@ void setup() {
   }
 
   songStartMillis = millis();   // begin the tune from its first note
+  thread("soundLoop");          // start the sound's own fast clock
+}
+
+// How loud an overtone at this frequency is. Strongest at BODY_HZ, weaker
+// below it, and fading above it: fading fast when the tone is dark, slowly
+// when it is brassy.
+float hornGain(float hz, float tone) {
+  if (hz > 9000) return 0;
+  if (hz < BODY_HZ) return pow(hz / BODY_HZ, 1.2);
+  return pow(BODY_HZ / hz, lerp(3.4, 1.7, tone));
+}
+
+// Runs for as long as the sketch does, on its own thread.
+void soundLoop() {
+  float detune = pow(2, DETUNE_CENTS / 1200.0);
+  float[] gain = new float[PARTIALS];
+  int last = millis();
+  while (true) {
+    try {
+      int now = millis();
+      float dt = constrain((now - last) / 1000.0, 0.001, 0.05);
+      last = now;
+
+      // Loudness: swell in, fade out.
+      float goal = wantGate;
+      float seconds = goal > level ? ATTACK_SEC : (fastRelease ? 0.09 : RELEASE_SEC);
+      float before = level;
+      level += (goal - level) * (1 - exp(-dt / seconds));
+
+      // A note that starts from silence begins on its own pitch; otherwise slide.
+      if (before < 0.02) {
+        glideMidi = wantMidi;
+        if (goal > 0.5 && noteAge > 0.2) noteAge = 0;
+      }
+      if (goal > 0.5) noteAge += dt; 
+      else if (level < 0.02) noteAge = 1;   // ready to restart at the next note
+      glideMidi += (wantMidi - glideMidi) * (1 - exp(-dt / GLIDE_SEC));
+
+      // Pitch: the knob's vibrato, a slight natural waver on held notes,
+      // and a tiny scoop up into each new note.
+      float natural = NATURAL_WAVER * constrain((noteAge - 0.35) / 0.6, 0, 1);
+      vibratoDepth = wantWobble * 0.6 + natural;
+      vibratoPhase += dt * (30 + wantWobble * 4);          // about 5 wavers a second
+      float scoop = -SCOOP * exp(-noteAge / 0.04);
+      float hz = midiToFreq(glideMidi + sin(vibratoPhase) * vibratoDepth + scoop);
+      freqNow = hz;
+
+      // Tone: the light sensor sets how brassy, and each note opens up as it swells.
+      float tone = constrain(wantBright * (0.3 + 0.7 * level * level), 0, 1);
+      toneNow = tone;
+
+      float sum = 0;
+      for (int i = 0; i < PARTIALS; i++) {
+        gain[i] = hornGain(hz * (i + 1), tone);
+        sum += gain[i];
+      }
+      float scale = (sum > 0) ? level * HORN_VOLUME / sum : 0;
+      for (int i = 0; i < PARTIALS; i++) {
+        hornA[i].freq(hz * (i + 1));
+        hornA[i].amp(scale * gain[i] * 0.6);
+        hornB[i].freq(hz * (i + 1) * detune);
+        hornB[i].amp(scale * gain[i] * (DETUNE_CENTS > 0 ? 0.4 : 0));
+      }
+      delay(3);
+    }
+    catch (Throwable t) {
+      delay(20);   // never let a hiccup stop the sound
+    }
+  }
 }
 
 void serialEvent(Serial p) {
@@ -206,26 +319,17 @@ void draw() {
   }
   int midi = SCALE[step] + (target[OCTAVE] > 0.5 ? 12 : 0);
 
-  vibratoPhase += 0.25 + val[WOBBLE] * 0.3;              // about 2 to 5 wobbles a second
-  float vibratoDepth = val[WOBBLE] * 0.6;                // up to 0.6 of a semitone
-
-  // Slide smoothly from one note to the next, the way a horn player slurs.
-  // A note that starts from silence begins exactly on pitch.
-  if (level < 0.02) glideMidi = midi;
-  glideMidi = lerp(glideMidi, midi, 0.3);
-  float freq = midiToFreq(glideMidi + sin(vibratoPhase) * vibratoDepth);
-
   float goal = (latch || target[GATE] > 0.3) ? 1 : 0;
   if (songOn) goal = songGate ? 1 : 0;
-  level = lerp(level, goal, goal > level ? 0.10 : (songOn ? 0.12 : 0.05)); // soft, breathy start and a gentle fade
 
-  // Tone: the light sensor sets how brassy it is, and the note opens up as it swells.
-  float tone = constrain(val[BRIGHT] * (0.55 + 0.45 * level), 0, 1);
-
-  for (int i = 0; i < PARTIALS; i++) {
-    horn[i].freq(freq * (i + 1));
-    horn[i].amp(level * HORN_VOLUME * lerp(HORN_SOFT[i], HORN_BRASSY[i], tone));
-  }
+  // Hand the wishes to soundLoop, which makes the actual sound.
+  wantMidi = midi;
+  wantGate = goal;
+  wantWobble = val[WOBBLE];
+  wantBright = val[BRIGHT];
+  fastRelease = songOn;
+  float freq = freqNow;
+  float tone = toneNow;
 
   // ---------- picture ----------
   noStroke();
