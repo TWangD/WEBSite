@@ -27,7 +27,7 @@
   With or without the board: press SPACE to latch the note on or off.
   Handy for a drone, and for testing when the distance sensor misbehaves.
 
-  It plays its own tune as soon as it starts, like a music box. Press P to stop or start.
+  It is played by hand. Press P to make it play its own tune, like a music box, and P again to stop.
   The tune is "The Long Road Home", a slow folk waltz. While it plays, the light sensor, knob and octave
   button still shape the sound, so you can perform along with it.
 
@@ -90,8 +90,9 @@ final float[] SONG = {
 };
 final String SONG_NAME = "The Long Road Home";
 final float SONG_BPM = 126;
-// The tune starts by itself when the sketch starts. To start silent, change this to false.
-final boolean AUTO_PLAY = true;
+// The sketch starts silent and is played by hand. Press P to hear the tune.
+// To make the tune start by itself when the sketch starts, change this to true.
+final boolean AUTO_PLAY = false;
 boolean songOn = AUTO_PLAY;
 int songStartMillis = 0;
 int songStep = 0;           // rung being played now
